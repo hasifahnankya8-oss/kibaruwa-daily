@@ -25,6 +25,7 @@ import {
   ShiftApplicationRecord,
   UserProfile,
 } from '../types/kibaruwa';
+import { ThemeToggle } from './ThemeToggle';
 
 type AdminNavSection = 'dashboard' | 'users' | 'shifts' | 'payments' | 'settings';
 
@@ -33,6 +34,8 @@ interface AdminPortalProps {
   userProfile: UserProfile | null;
   isAdmin: boolean;
   commissionPercent: number;
+  theme: 'light' | 'dark';
+  onToggleTheme: () => void;
   authError: string | null;
   authSubmitting: boolean;
   shifts: DailyShift[];
@@ -94,6 +97,8 @@ export function AdminPortal({
   userProfile,
   isAdmin,
   commissionPercent,
+  theme,
+  onToggleTheme,
   authError,
   authSubmitting,
   shifts,
@@ -297,9 +302,12 @@ export function AdminPortal({
     return (
       <div className="flex min-h-screen flex-col items-center justify-center bg-[#0F1E17] p-6 text-white">
         <div className="w-full max-w-md rounded-xl border border-emerald-900 bg-[#14271E] p-8">
-          <p className="text-xs font-semibold tracking-wide text-emerald-300">
-            KIBARUWA DAILY · ADMIN PORTAL
-          </p>
+          <div className="flex items-center justify-between gap-3">
+            <p className="text-xs font-semibold tracking-wide text-emerald-300">
+              KIBARUWA DAILY · ADMIN PORTAL
+            </p>
+            <ThemeToggle theme={theme} onToggle={onToggleTheme} variant="dark-surface" />
+          </div>
           <h1 className="font-display mt-2 text-2xl font-bold text-white">
             {firebaseUser ? 'Access Restricted' : 'Owner Admin Sign In'}
           </h1>
@@ -458,9 +466,10 @@ export function AdminPortal({
           </div>
 
           <div className="flex items-center gap-3">
-            <span className="font-mono-tabular text-xs font-semibold text-emerald-800">
+            <span className="hidden font-mono-tabular text-xs font-semibold text-emerald-800 sm:inline">
               Live Commission: {commissionPercent}%
             </span>
+            <ThemeToggle theme={theme} onToggle={onToggleTheme} />
             <button
               type="button"
               onClick={onExitAdminPortal}

@@ -25,12 +25,15 @@ import {
   ValidLocation,
 } from '../types/kibaruwa';
 import { computeCommissionBreakdown } from './Modals';
+import { ThemeToggle } from './ThemeToggle';
 
 interface MemberPortalProps {
   firebaseUser: User | null;
   userProfile: UserProfile | null;
   isAdmin: boolean;
   commissionPercent: number;
+  theme: 'light' | 'dark';
+  onToggleTheme: () => void;
   existingWorkerBio?: string;
   existingWorkerStatus?: 'Ready Today' | 'Ready Tomorrow';
   initialRoleTab: 'employee' | 'employer';
@@ -96,6 +99,8 @@ export function MemberPortal({
   userProfile,
   isAdmin,
   commissionPercent,
+  theme,
+  onToggleTheme,
   existingWorkerBio,
   existingWorkerStatus,
   initialRoleTab,
@@ -321,7 +326,8 @@ export function MemberPortal({
             </span>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2.5">
+            <ThemeToggle theme={theme} onToggle={onToggleTheme} />
             <button
               type="button"
               onClick={onExitPortal}

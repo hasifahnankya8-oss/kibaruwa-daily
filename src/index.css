@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 
 @layer base {
   :root {
@@ -11,11 +12,169 @@
     font-family: var(--font-sans);
     background-color: #F8F9FA;
     color: #111827;
+    transition: background-color 150ms ease, color 150ms ease;
+  }
+
+  html.dark body {
+    background-color: #0B120F;
+    color: #F1F5F9;
   }
 
   h1, h2, h3, .font-display {
     font-family: var(--font-display);
   }
+}
+
+html.dark .bg-white {
+  background-color: #131E19;
+}
+
+html.dark .bg-white\/95 {
+  background-color: rgba(19, 30, 25, 0.94);
+}
+
+html.dark .bg-\[\#F8F9FA\] {
+  background-color: #0B120F;
+}
+
+html.dark .text-\[\#111827\] {
+  color: #F1F5F9;
+}
+
+html.dark .bg-slate-50 {
+  background-color: #18251F;
+}
+
+html.dark .bg-slate-100 {
+  background-color: #1B2922;
+}
+
+html.dark .bg-slate-900 {
+  background-color: #1E332A;
+  border-color: #2E4B3E;
+}
+
+html.dark .border-slate-100 {
+  border-color: #1E2E27;
+}
+
+html.dark .border-slate-200 {
+  border-color: #24362D;
+}
+
+html.dark .border-slate-300 {
+  border-color: #2F473C;
+}
+
+html.dark .text-slate-900 {
+  color: #F1F5F9;
+}
+
+html.dark .text-slate-800 {
+  color: #E2E8F0;
+}
+
+html.dark .text-slate-700 {
+  color: #CBD5E1;
+}
+
+html.dark .text-slate-600 {
+  color: #94A3B8;
+}
+
+html.dark .text-slate-500 {
+  color: #94A3B8;
+}
+
+html.dark .text-slate-400 {
+  color: #64748B;
+}
+
+html.dark .hover\:bg-slate-50:hover {
+  background-color: #1A2822;
+}
+
+html.dark .hover\:bg-slate-100:hover {
+  background-color: #20312A;
+}
+
+html.dark .hover\:text-slate-900:hover {
+  color: #FFFFFF;
+}
+
+html.dark .bg-emerald-50,
+html.dark .bg-emerald-50\/80,
+html.dark .bg-emerald-50\/70,
+html.dark .bg-emerald-50\/50 {
+  background-color: rgba(16, 185, 129, 0.12);
+}
+
+html.dark .border-emerald-200 {
+  border-color: rgba(16, 185, 129, 0.35);
+}
+
+html.dark .text-emerald-950,
+html.dark .text-emerald-900,
+html.dark .text-emerald-800 {
+  color: #6EE7B7;
+}
+
+html.dark .bg-amber-50,
+html.dark .bg-amber-50\/80,
+html.dark .bg-amber-50\/70 {
+  background-color: rgba(245, 158, 11, 0.13);
+}
+
+html.dark .border-amber-200,
+html.dark .border-amber-300 {
+  border-color: rgba(245, 158, 11, 0.35);
+}
+
+html.dark .text-amber-950,
+html.dark .text-amber-900,
+html.dark .text-amber-800,
+html.dark .text-amber-700 {
+  color: #FCD34D;
+}
+
+html.dark .bg-red-50 {
+  background-color: rgba(239, 68, 68, 0.14);
+}
+
+html.dark .border-red-200 {
+  border-color: rgba(239, 68, 68, 0.35);
+}
+
+html.dark .text-red-900,
+html.dark .text-red-800,
+html.dark .text-red-700 {
+  color: #FCA5A5;
+}
+
+html.dark input:not([type="checkbox"]):not([type="radio"]),
+html.dark select,
+html.dark textarea {
+  background-color: #0E1713;
+  color: #F1F5F9;
+  border-color: #2F473C;
+}
+
+html.dark input::placeholder,
+html.dark textarea::placeholder {
+  color: #64748B;
+}
+
+/* Keep intentional dark emerald brand blocks high-contrast regardless of mode */
+html.dark .bg-\[\#0F1E17\] {
+  background-color: #0F1E17;
+}
+
+html.dark .bg-\[\#0F1E17\] .text-slate-300 {
+  color: #CBD5E1;
+}
+
+html.dark .bg-\[\#0F1E17\] .text-slate-200 {
+  color: #E2E8F0;
 }
 
 .font-mono-tabular {

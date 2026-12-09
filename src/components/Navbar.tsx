@@ -1,12 +1,15 @@
 import { Menu, ShieldCheck, X } from 'lucide-react';
 import { useState } from 'react';
 import { UserProfile } from '../types/kibaruwa';
+import { ThemeToggle } from './ThemeToggle';
 
 interface NavbarProps {
   isSignedIn: boolean;
   isAdmin: boolean;
   userProfile: UserProfile | null;
   unreadAdminCount: number;
+  theme: 'light' | 'dark';
+  onToggleTheme: () => void;
   onOpenAuthModal: () => void;
   onOpenMemberPortal: () => void;
   onOpenPostModal: () => void;
@@ -20,6 +23,8 @@ export function Navbar({
   isAdmin,
   userProfile,
   unreadAdminCount,
+  theme,
+  onToggleTheme,
   onOpenAuthModal,
   onOpenMemberPortal,
   onOpenPostModal,
@@ -111,6 +116,8 @@ export function Navbar({
         </nav>
 
         <div className="flex items-center gap-2.5 shrink-0">
+          <ThemeToggle theme={theme} onToggle={onToggleTheme} />
+
           {showAdminButton && !isAdmin && (
             <button
               type="button"

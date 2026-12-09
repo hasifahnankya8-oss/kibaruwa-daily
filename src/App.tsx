@@ -150,6 +150,26 @@ export default function App() {
   const [pendingWelcomeRole, setPendingWelcomeRole] = useState<'employee' | 'employer' | null>(
     null
   );
+  const [theme, setTheme] = useState<'light' | 'dark'>(() => {
+    try {
+      return window.localStorage.getItem('kibaruwa_theme') === 'dark' ? 'dark' : 'light';
+    } catch {
+      return 'light';
+    }
+  });
+
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', theme === 'dark');
+    try {
+      window.localStorage.setItem('kibaruwa_theme', theme);
+    } catch {
+      // Ignore storage access errors
+    }
+  }, [theme]);
+
+  const handleToggleTheme = useCallback(() => {
+    setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
+  }, []);
 
   const isAdmin = Boolean(
     firebaseUser?.emailVerified && firebaseUser?.email === ADMIN_BOOTSTRAP_EMAIL
@@ -1580,6 +1600,8 @@ export default function App() {
           userProfile={userProfile}
           isAdmin={isAdmin}
           commissionPercent={commissionPercent}
+          theme={theme}
+          onToggleTheme={handleToggleTheme}
           authError={authError}
           authSubmitting={authSubmitting}
           shifts={liveShifts}
@@ -1650,6 +1672,8 @@ export default function App() {
           userProfile={userProfile}
           isAdmin={isAdmin}
           commissionPercent={commissionPercent}
+          theme={theme}
+          onToggleTheme={handleToggleTheme}
           existingWorkerBio={myWorkerMeta.bio}
           existingWorkerStatus={myWorkerMeta.availableStatus}
           initialRoleTab={memberPortalRoleTab}
@@ -1729,6 +1753,8 @@ export default function App() {
         isAdmin={isAdmin}
         userProfile={userProfile}
         unreadAdminCount={unreadAdminCount}
+        theme={theme}
+        onToggleTheme={handleToggleTheme}
         onOpenAuthModal={() => navigateToMemberPortal('employee', 'signin')}
         onOpenMemberPortal={handleJumpToPortal}
         onOpenPostModal={handleOpenPostShift}
