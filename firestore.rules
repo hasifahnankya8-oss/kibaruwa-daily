@@ -1,0 +1,711 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Global Default-Deny Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Connection validation probe document
+    match /test/connection {
+      allow get: if true;
+    }
+
+    // 2. Hardened Global Primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    // Owner-only Admin gate: no one can create, invite, or promote another Admin
+    function isEmailAdmin() {
+      return isVerifiedUser() && request.auth.token.email == 'hasifahnankya8@gmail.com';
+    }
+
+    function isAdmin() {
+      return isEmailAdmin();
+    }
+
+    function hasUserDoc() {
+      return isSignedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+
+    function callerRole() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role;
+    }
+
+    function isNotSuspended() {
+      return !hasUserDoc() ||
+        !('status' in get(/databases/$(database)/documents/users/$(request.auth.uid)).data) ||
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.status == 'active';
+    }
+
+    function isEmployerUser() {
+      return hasUserDoc() && callerRole() == 'employer';
+    }
+
+    function isEmployeeUser() {
+      return hasUserDoc() && callerRole() == 'employee';
+    }
+
+    function isValidLocation(loc) {
+      return loc in ['Kampala Central', 'Nakawa', 'Ntinda', 'Industrial Area', 'Wakiso', 'Entebbe'];
+    }
+
+    function isValidSex(sex) {
+      return sex in ['Male', 'Female', 'Prefer not to say'];
+    }
+
+    function isValidCategory(cat) {
+      return cat in [
+        'Warehouse & Logistics',
+        'Events & Hospitality',
+        'Trades & Maintenance',
+        'Delivery & Errands',
+        'Retail & Merchandising'
+      ];
+    }
+
+    // 3. Entity Validation Blueprints (never use existing() or diff() here)
+    function isValidUserProfile(data) {
+      return data.keys().hasAll([
+          'uid', 'email', 'role', 'fullName', 'phoneNumber',
+          'location', 'sex', 'isPremium', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid', 'email', 'role', 'fullName', 'phoneNumber',
+          'location', 'sex', 'adminTitle', 'adminBio',
+          'companyName', 'businessBio', 'primaryTrade',
+          'skillsLine', 'expectedDailyUgx', 'isPremium',
+          'premiumPlan', 'status', 'createdAt', 'updatedAt'
+        ]) &&
+        data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128 &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 200 &&
+        data.role in ['employee', 'employer', 'admin'] &&
+        data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 100 &&
+        data.phoneNumber is string && data.phoneNumber.size() >= 9 && data.phoneNumber.size() <= 20 &&
+        isValidLocation(data.location) &&
+        isValidSex(data.sex) &&
+        data.isPremium is bool &&
+        (!('adminTitle' in data) || (data.adminTitle is string && data.adminTitle.size() <= 100)) &&
+        (!('adminBio' in data) || (data.adminBio is string && data.adminBio.size() <= 400)) &&
+        (!('companyName' in data) || (data.companyName is string && data.companyName.size() <= 120)) &&
+        (!('businessBio' in data) || (data.businessBio is string && data.businessBio.size() <= 300)) &&
+        (!('primaryTrade' in data) || (data.primaryTrade is string && data.primaryTrade.size() <= 60)) &&
+        (!('skillsLine' in data) || (data.skillsLine is string && data.skillsLine.size() <= 200)) &&
+        (!('expectedDailyUgx' in data) || (data.expectedDailyUgx is number && data.expectedDailyUgx >= 10000 && data.expectedDailyUgx <= 1000000)) &&
+        (!('premiumPlan' in data) || (data.premiumPlan is string && data.premiumPlan.size() <= 80)) &&
+        (!('status' in data) || data.status in ['active', 'suspended']) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAdminProfile(data) {
+      return data.keys().hasAll([
+          'uid', 'email', 'fullName', 'phoneNumber',
+          'location', 'sex', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid', 'email', 'fullName', 'phoneNumber',
+          'location', 'sex', 'adminTitle', 'adminBio',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128 &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 200 &&
+        data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 100 &&
+        data.phoneNumber is string && data.phoneNumber.size() >= 9 && data.phoneNumber.size() <= 20 &&
+        isValidLocation(data.location) &&
+        isValidSex(data.sex) &&
+        (!('adminTitle' in data) || (data.adminTitle is string && data.adminTitle.size() <= 100)) &&
+        (!('adminBio' in data) || (data.adminBio is string && data.adminBio.size() <= 400)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidWorkerPublicProfile(data) {
+      return data.keys().hasAll([
+          'uid', 'fullName', 'location', 'sex', 'primaryTrade',
+          'skillsLine', 'expectedDailyUgx', 'shiftsCompleted',
+          'onTimeRate', 'availableStatus', 'isPremium', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid', 'fullName', 'location', 'sex', 'primaryTrade',
+          'skillsLine', 'expectedDailyUgx', 'shiftsCompleted',
+          'onTimeRate', 'availableStatus', 'isPremium', 'bio',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128 &&
+        data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 100 &&
+        isValidLocation(data.location) &&
+        isValidSex(data.sex) &&
+        isValidCategory(data.primaryTrade) &&
+        data.skillsLine is string && data.skillsLine.size() >= 3 && data.skillsLine.size() <= 200 &&
+        data.expectedDailyUgx is number && data.expectedDailyUgx >= 10000 && data.expectedDailyUgx <= 1000000 &&
+        data.shiftsCompleted is number && data.shiftsCompleted >= 0 && data.shiftsCompleted <= 10000 &&
+        data.onTimeRate is number && data.onTimeRate >= 0 && data.onTimeRate <= 100 &&
+        data.availableStatus in ['Ready Today', 'Ready Tomorrow'] &&
+        data.isPremium is bool &&
+        (!('bio' in data) || (data.bio is string && data.bio.size() <= 300)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidEmployerPublicProfile(data) {
+      return data.keys().hasAll([
+          'uid', 'companyName', 'contactPerson', 'location',
+          'sex', 'isPremium', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid', 'companyName', 'contactPerson', 'location',
+          'sex', 'isPremium', 'bio', 'createdAt', 'updatedAt'
+        ]) &&
+        data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128 &&
+        data.companyName is string && data.companyName.size() >= 2 && data.companyName.size() <= 120 &&
+        data.contactPerson is string && data.contactPerson.size() >= 2 && data.contactPerson.size() <= 100 &&
+        isValidLocation(data.location) &&
+        isValidSex(data.sex) &&
+        data.isPremium is bool &&
+        (!('bio' in data) || (data.bio is string && data.bio.size() <= 300)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidProfileReview(data) {
+      return data.keys().hasAll([
+          'targetUid', 'targetName', 'targetRole', 'reviewerUid',
+          'reviewerName', 'reviewerRole', 'rating', 'comment', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'targetUid', 'targetName', 'targetRole', 'reviewerUid',
+          'reviewerName', 'reviewerRole', 'rating', 'comment', 'shiftTitle', 'createdAt'
+        ]) &&
+        data.targetUid is string && data.targetUid.size() >= 1 && data.targetUid.size() <= 128 &&
+        data.targetName is string && data.targetName.size() >= 2 && data.targetName.size() <= 120 &&
+        data.targetRole in ['employee', 'employer'] &&
+        data.reviewerUid is string && data.reviewerUid.size() >= 1 && data.reviewerUid.size() <= 128 &&
+        data.reviewerName is string && data.reviewerName.size() >= 2 && data.reviewerName.size() <= 120 &&
+        data.reviewerRole in ['employee', 'employer', 'admin'] &&
+        data.rating is number && data.rating >= 1 && data.rating <= 5 &&
+        data.comment is string && data.comment.size() >= 3 && data.comment.size() <= 400 &&
+        (!('shiftTitle' in data) || (data.shiftTitle is string && data.shiftTitle.size() <= 120)) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidDailyShift(data) {
+      return data.keys().hasAll([
+          'employerUid', 'title', 'employer', 'category', 'location',
+          'shiftDate', 'shiftHours', 'dailyPayUgx', 'slotsOpen', 'slotsTotal',
+          'payoutMethod', 'requirements', 'description', 'urgentToday',
+          'expressFiveMin', 'status', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'employerUid', 'title', 'employer', 'category', 'location',
+          'shiftDate', 'shiftHours', 'dailyPayUgx', 'slotsOpen', 'slotsTotal',
+          'payoutMethod', 'requirements', 'description', 'urgentToday',
+          'expressFiveMin', 'status', 'createdAt', 'updatedAt'
+        ]) &&
+        data.employerUid is string && data.employerUid.size() >= 1 && data.employerUid.size() <= 128 &&
+        data.title is string && data.title.size() >= 3 && data.title.size() <= 120 &&
+        data.employer is string && data.employer.size() >= 2 && data.employer.size() <= 120 &&
+        isValidCategory(data.category) &&
+        isValidLocation(data.location) &&
+        data.shiftDate is string && data.shiftDate.size() >= 2 && data.shiftDate.size() <= 40 &&
+        data.shiftHours is string && data.shiftHours.size() >= 3 && data.shiftHours.size() <= 40 &&
+        data.dailyPayUgx is number && data.dailyPayUgx >= 15000 && data.dailyPayUgx <= 1000000 &&
+        data.slotsOpen is number && data.slotsOpen >= 0 && data.slotsOpen <= 50 &&
+        data.slotsTotal is number && data.slotsTotal >= 1 && data.slotsTotal <= 50 &&
+        data.payoutMethod is string && data.payoutMethod.size() <= 100 &&
+        data.requirements is string && data.requirements.size() <= 200 &&
+        data.description is string && data.description.size() <= 500 &&
+        data.urgentToday is bool &&
+        data.expressFiveMin is bool &&
+        data.status in ['open', 'filled', 'closed'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidShiftApplication(data) {
+      return data.keys().hasAll([
+          'shiftId', 'shiftTitle', 'employerUid', 'employerName',
+          'employeeUid', 'employeeName', 'employeePhone', 'employeeLocation',
+          'employeeSex', 'dailyPayUgx', 'experienceNote', 'hasNationalId',
+          'status', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'shiftId', 'shiftTitle', 'employerUid', 'employerName',
+          'employeeUid', 'employeeName', 'employeePhone', 'employeeLocation',
+          'employeeSex', 'dailyPayUgx', 'commissionPercent', 'commissionUgx', 'netPayUgx',
+          'experienceNote', 'hasNationalId', 'status', 'createdAt', 'updatedAt'
+        ]) &&
+        data.shiftId is string && data.shiftId.size() >= 1 && data.shiftId.size() <= 128 &&
+        data.shiftTitle is string && data.shiftTitle.size() >= 2 && data.shiftTitle.size() <= 120 &&
+        data.employerUid is string && data.employerUid.size() >= 1 && data.employerUid.size() <= 128 &&
+        data.employerName is string && data.employerName.size() >= 2 && data.employerName.size() <= 120 &&
+        data.employeeUid is string && data.employeeUid.size() >= 1 && data.employeeUid.size() <= 128 &&
+        data.employeeName is string && data.employeeName.size() >= 2 && data.employeeName.size() <= 100 &&
+        data.employeePhone is string && data.employeePhone.size() >= 9 && data.employeePhone.size() <= 20 &&
+        data.employeeLocation is string && data.employeeLocation.size() >= 2 && data.employeeLocation.size() <= 60 &&
+        isValidSex(data.employeeSex) &&
+        data.dailyPayUgx is number && data.dailyPayUgx >= 15000 && data.dailyPayUgx <= 1000000 &&
+        (!('commissionPercent' in data) || (data.commissionPercent is number && data.commissionPercent >= 0 && data.commissionPercent <= 50)) &&
+        (!('commissionUgx' in data) || (data.commissionUgx is number && data.commissionUgx >= 0 && data.commissionUgx <= 500000)) &&
+        (!('netPayUgx' in data) || (data.netPayUgx is number && data.netPayUgx >= 0 && data.netPayUgx <= 1000000)) &&
+        data.experienceNote is string && data.experienceNote.size() <= 300 &&
+        data.hasNationalId is bool &&
+        data.status in ['pending', 'accepted', 'rejected'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidBooking(data) {
+      return data.keys().hasAll([
+          'shiftId', 'shiftTitle', 'employerUid', 'employerName', 'employerPhone',
+          'employeeUid', 'employeeName', 'location', 'employeeSex',
+          'dailyPayUgx', 'commissionUgx', 'totalEmployerPayUgx', 'otpCode',
+          'otpVerified', 'expressFiveMin', 'status', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'shiftId', 'shiftTitle', 'employerUid', 'employerName', 'employerPhone',
+          'employeeUid', 'employeeName', 'employeePhone', 'location', 'employeeSex',
+          'dailyPayUgx', 'workerPayUgx', 'commissionPercent', 'commissionUgx', 'totalEmployerPayUgx',
+          'otpCode', 'otpVerified', 'expressFiveMin', 'taskSummary', 'status',
+          'createdAt', 'updatedAt', 'hiredAt', 'paidAt'
+        ]) &&
+        data.shiftId is string && data.shiftId.size() >= 1 && data.shiftId.size() <= 128 &&
+        data.shiftTitle is string && data.shiftTitle.size() >= 2 && data.shiftTitle.size() <= 120 &&
+        data.employerUid is string && data.employerUid.size() >= 1 && data.employerUid.size() <= 128 &&
+        data.employerName is string && data.employerName.size() >= 2 && data.employerName.size() <= 120 &&
+        data.employerPhone is string && data.employerPhone.size() >= 9 && data.employerPhone.size() <= 20 &&
+        data.employeeUid is string && data.employeeUid.size() >= 1 && data.employeeUid.size() <= 128 &&
+        data.employeeName is string && data.employeeName.size() >= 2 && data.employeeName.size() <= 100 &&
+        (!('employeePhone' in data) || (data.employeePhone is string && data.employeePhone.size() <= 25)) &&
+        isValidLocation(data.location) &&
+        isValidSex(data.employeeSex) &&
+        data.dailyPayUgx is number && data.dailyPayUgx >= 10000 && data.dailyPayUgx <= 1000000 &&
+        (!('workerPayUgx' in data) || (data.workerPayUgx is number && data.workerPayUgx >= 5000 && data.workerPayUgx <= 1000000)) &&
+        (!('commissionPercent' in data) || (data.commissionPercent is number && data.commissionPercent >= 0 && data.commissionPercent <= 50)) &&
+        data.commissionUgx is number && data.commissionUgx >= 0 && data.commissionUgx <= 500000 &&
+        data.totalEmployerPayUgx is number && data.totalEmployerPayUgx >= 10000 && data.totalEmployerPayUgx <= 1500000 &&
+        data.otpCode is string && data.otpCode.matches('^[0-9]{6}$') &&
+        data.otpVerified is bool &&
+        data.expressFiveMin is bool &&
+        (!('taskSummary' in data) || (data.taskSummary is string && data.taskSummary.size() <= 300)) &&
+        data.status in ['pending_otp', 'hired_verified', 'paid'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp &&
+        (!('hiredAt' in data) || data.hiredAt is timestamp) &&
+        (!('paidAt' in data) || data.paidAt is timestamp);
+    }
+
+    function isValidCommissionRecord(data) {
+      return data.keys().hasAll([
+          'bookingId', 'employerUid', 'employerName', 'employeeUid',
+          'employeeName', 'shiftTitle', 'wageUgx', 'commissionUgx', 'status', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'bookingId', 'employerUid', 'employerName', 'employeeUid',
+          'employeeName', 'shiftTitle', 'grossPayUgx', 'wageUgx',
+          'commissionPercent', 'commissionUgx', 'status', 'createdAt'
+        ]) &&
+        data.bookingId is string && data.bookingId.size() >= 1 && data.bookingId.size() <= 128 &&
+        data.employerUid is string && data.employerUid.size() >= 1 && data.employerUid.size() <= 128 &&
+        data.employerName is string && data.employerName.size() >= 2 && data.employerName.size() <= 120 &&
+        data.employeeUid is string && data.employeeUid.size() >= 1 && data.employeeUid.size() <= 128 &&
+        data.employeeName is string && data.employeeName.size() >= 2 && data.employeeName.size() <= 100 &&
+        data.shiftTitle is string && data.shiftTitle.size() >= 2 && data.shiftTitle.size() <= 120 &&
+        (!('grossPayUgx' in data) || (data.grossPayUgx is number && data.grossPayUgx >= 10000 && data.grossPayUgx <= 1500000)) &&
+        data.wageUgx is number && data.wageUgx >= 5000 && data.wageUgx <= 1000000 &&
+        (!('commissionPercent' in data) || (data.commissionPercent is number && data.commissionPercent >= 0 && data.commissionPercent <= 50)) &&
+        data.commissionUgx is number && data.commissionUgx >= 0 && data.commissionUgx <= 500000 &&
+        data.status == 'collected' &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidPremiumTransaction(data) {
+      return data.keys().hasAll([
+          'userUid', 'userName', 'userRole', 'planName',
+          'amountUgx', 'paymentPhone', 'status', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'userUid', 'userName', 'userRole', 'planName',
+          'amountUgx', 'paymentPhone', 'status', 'createdAt'
+        ]) &&
+        data.userUid is string && data.userUid.size() >= 1 && data.userUid.size() <= 128 &&
+        data.userName is string && data.userName.size() >= 2 && data.userName.size() <= 100 &&
+        data.userRole in ['employee', 'employer'] &&
+        data.planName is string && data.planName.size() >= 3 && data.planName.size() <= 100 &&
+        data.amountUgx is number && data.amountUgx == 5000 &&
+        data.paymentPhone is string && data.paymentPhone.size() >= 9 && data.paymentPhone.size() <= 20 &&
+        data.status == 'completed' &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidAdminNotification(data) {
+      return data.keys().hasAll([
+          'type', 'title', 'message', 'bookingId', 'actorUid',
+          'amountUgx', 'commissionUgx', 'isRead', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'type', 'title', 'message', 'bookingId', 'actorUid',
+          'amountUgx', 'commissionUgx', 'isRead', 'createdAt'
+        ]) &&
+        data.type in ['worker_hired', 'worker_paid_commission', 'premium_upgrade', 'review_posted'] &&
+        data.title is string && data.title.size() >= 3 && data.title.size() <= 120 &&
+        data.message is string && data.message.size() >= 5 && data.message.size() <= 350 &&
+        data.bookingId is string && data.bookingId.size() <= 128 &&
+        data.actorUid is string && data.actorUid.size() >= 1 && data.actorUid.size() <= 128 &&
+        data.amountUgx is number && data.amountUgx >= 0 && data.amountUgx <= 2000000 &&
+        data.commissionUgx is number && data.commissionUgx >= 0 && data.commissionUgx <= 500000 &&
+        data.isRead is bool &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidPlatformSettings(data) {
+      return data.keys().hasAll(['commissionPercent', 'updatedBy', 'updatedAt']) &&
+        data.keys().hasOnly(['commissionPercent', 'updatedBy', 'updatedAt']) &&
+        data.commissionPercent is number && data.commissionPercent >= 0 && data.commissionPercent <= 50 &&
+        data.updatedBy is string && data.updatedBy.size() >= 1 && data.updatedBy.size() <= 128 &&
+        data.updatedAt is timestamp;
+    }
+
+    // 4. Collection Rules
+    match /platformSettings/{settingId} {
+      allow get: if isValidId(settingId);
+      allow list: if isAdmin();
+      allow create, update: if isValidId(settingId) && isAdmin() &&
+        isValidPlatformSettings(incoming()) &&
+        incoming().updatedBy == request.auth.uid &&
+        incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && (isOwner(adminId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(adminId) && isVerifiedUser() && isOwner(adminId) &&
+        isEmailAdmin() &&
+        isValidAdminProfile(incoming()) &&
+        incoming().uid == request.auth.uid &&
+        incoming().email == request.auth.token.email &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(adminId) && isVerifiedUser() && isAdmin() &&
+        isValidAdminProfile(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().email == existing().email &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(userId) && isVerifiedUser() && isOwner(userId) &&
+        isValidUserProfile(incoming()) &&
+        incoming().uid == request.auth.uid &&
+        incoming().email == request.auth.token.email &&
+        (incoming().role in ['employee', 'employer'] || (incoming().role == 'admin' && isEmailAdmin())) &&
+        incoming().isPremium == false &&
+        (!('status' in incoming()) || incoming().status == 'active') &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(userId) && isVerifiedUser() && isValidUserProfile(incoming()) && (
+        (
+          isAdmin() &&
+          incoming().uid == existing().uid &&
+          incoming().email == existing().email &&
+          (incoming().role in ['employee', 'employer'] || (userId == request.auth.uid && isEmailAdmin())) &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time
+        ) || (
+          isOwner(userId) &&
+          incoming().uid == existing().uid &&
+          incoming().email == existing().email &&
+          incoming().role == existing().role &&
+          incoming().role in ['employee', 'employer'] &&
+          (!('status' in existing()) || existing().status == 'active') &&
+          (!('status' in incoming()) || !('status' in existing()) || incoming().status == existing().status) &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          (
+            (incoming().diff(existing()).affectedKeys().hasOnly([
+              'fullName', 'phoneNumber', 'location', 'sex',
+              'companyName', 'businessBio', 'primaryTrade', 'skillsLine', 'expectedDailyUgx', 'updatedAt'
+            ])) ||
+            (incoming().diff(existing()).affectedKeys().hasOnly([
+              'isPremium', 'premiumPlan', 'updatedAt'
+            ]) && incoming().isPremium == true)
+          )
+        )
+      );
+      allow delete: if isValidId(userId) && isAdmin() && userId != request.auth.uid;
+    }
+
+    match /workerProfiles/{workerId} {
+      allow get: if isValidId(workerId);
+      allow list: if isAdmin();
+      allow create: if isValidId(workerId) && isVerifiedUser() && isOwner(workerId) &&
+        isNotSuspended() &&
+        isValidWorkerPublicProfile(incoming()) &&
+        incoming().uid == request.auth.uid &&
+        incoming().shiftsCompleted == 0 &&
+        incoming().onTimeRate == 100 &&
+        incoming().isPremium == false &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(workerId) && isVerifiedUser() && isValidWorkerPublicProfile(incoming()) && (
+        isAdmin() || (
+          isOwner(workerId) &&
+          isNotSuspended() &&
+          incoming().uid == existing().uid &&
+          incoming().shiftsCompleted == existing().shiftsCompleted &&
+          incoming().onTimeRate == existing().onTimeRate &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'fullName', 'location', 'sex', 'primaryTrade', 'skillsLine',
+              'expectedDailyUgx', 'availableStatus', 'bio', 'updatedAt'
+            ]) ||
+            (incoming().diff(existing()).affectedKeys().hasOnly(['isPremium', 'updatedAt']) && incoming().isPremium == true)
+          )
+        )
+      );
+      allow delete: if isValidId(workerId) && isAdmin();
+    }
+
+    match /employerProfiles/{employerId} {
+      allow get: if isValidId(employerId);
+      allow list: if isAdmin();
+      allow create: if isValidId(employerId) && isVerifiedUser() && isOwner(employerId) &&
+        isNotSuspended() &&
+        isValidEmployerPublicProfile(incoming()) &&
+        incoming().uid == request.auth.uid &&
+        incoming().isPremium == false &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(employerId) && isVerifiedUser() && isValidEmployerPublicProfile(incoming()) && (
+        isAdmin() || (
+          isOwner(employerId) &&
+          isNotSuspended() &&
+          incoming().uid == existing().uid &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'companyName', 'contactPerson', 'location', 'sex', 'bio', 'updatedAt'
+            ]) ||
+            (incoming().diff(existing()).affectedKeys().hasOnly(['isPremium', 'updatedAt']) && incoming().isPremium == true)
+          )
+        )
+      );
+      allow delete: if isValidId(employerId) && isAdmin();
+    }
+
+    match /reviews/{reviewId} {
+      allow get: if isValidId(reviewId);
+      allow list: if true;
+      allow create: if isValidId(reviewId) && isVerifiedUser() &&
+        isNotSuspended() &&
+        isValidProfileReview(incoming()) &&
+        incoming().reviewerUid == request.auth.uid &&
+        incoming().targetUid != request.auth.uid &&
+        incoming().createdAt == request.time;
+      allow update, delete: if isValidId(reviewId) && isAdmin();
+    }
+
+    match /shifts/{shiftId} {
+      allow get: if isValidId(shiftId) && (
+        !isSignedIn() ||
+        isAdmin() ||
+        existing().employerUid == request.auth.uid ||
+        !isEmployerUser()
+      );
+      allow list: if !isSignedIn() ||
+        isAdmin() ||
+        resource.data.employerUid == request.auth.uid ||
+        !isEmployerUser();
+      allow create: if isValidId(shiftId) && isVerifiedUser() &&
+        isNotSuspended() &&
+        (isEmployerUser() || isAdmin()) &&
+        isValidDailyShift(incoming()) &&
+        incoming().employerUid == request.auth.uid &&
+        incoming().status == 'open' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(shiftId) && isVerifiedUser() && isValidDailyShift(incoming()) && (
+        isAdmin() || (
+          isNotSuspended() &&
+          existing().employerUid == request.auth.uid &&
+          incoming().employerUid == existing().employerUid &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['slotsOpen', 'status', 'expressFiveMin', 'updatedAt'])
+        )
+      );
+      allow delete: if isValidId(shiftId) && isVerifiedUser() && (existing().employerUid == request.auth.uid || isAdmin());
+    }
+
+    match /shiftApplications/{appId} {
+      allow get: if isValidId(appId) && isVerifiedUser() && (
+        existing().employeeUid == request.auth.uid ||
+        existing().employerUid == request.auth.uid ||
+        isAdmin()
+      );
+      allow list: if isVerifiedUser() && (
+        resource.data.employeeUid == request.auth.uid ||
+        resource.data.employerUid == request.auth.uid ||
+        isAdmin()
+      );
+      allow create: if isValidId(appId) && isVerifiedUser() &&
+        isNotSuspended() &&
+        (isEmployeeUser() || isAdmin()) &&
+        isValidShiftApplication(incoming()) &&
+        incoming().employeeUid == request.auth.uid &&
+        incoming().status == 'pending' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        exists(/databases/$(database)/documents/shifts/$(incoming().shiftId));
+      allow update: if isValidId(appId) && isVerifiedUser() && isValidShiftApplication(incoming()) && (
+        isAdmin() || (
+          isNotSuspended() &&
+          existing().status == 'pending' &&
+          existing().employerUid == request.auth.uid &&
+          incoming().shiftId == existing().shiftId &&
+          incoming().employeeUid == existing().employeeUid &&
+          incoming().employerUid == existing().employerUid &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().status in ['accepted', 'rejected'] &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+        )
+      );
+      allow delete: if isValidId(appId) && isAdmin();
+    }
+
+    match /bookings/{bookingId} {
+      allow get: if isValidId(bookingId) && isVerifiedUser() && (
+        existing().employerUid == request.auth.uid ||
+        existing().employeeUid == request.auth.uid ||
+        isAdmin()
+      );
+      allow list: if isVerifiedUser() && (
+        resource.data.employerUid == request.auth.uid ||
+        resource.data.employeeUid == request.auth.uid ||
+        isAdmin()
+      );
+      allow create: if isValidId(bookingId) && isVerifiedUser() &&
+        isNotSuspended() &&
+        (isEmployerUser() || isAdmin()) &&
+        isValidBooking(incoming()) &&
+        incoming().employerUid == request.auth.uid &&
+        incoming().otpVerified == false &&
+        incoming().status == 'pending_otp' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(bookingId) && isVerifiedUser() && isValidBooking(incoming()) && (
+        isAdmin() || (
+          isNotSuspended() &&
+          existing().status != 'paid' &&
+          existing().employerUid == request.auth.uid &&
+          incoming().shiftId == existing().shiftId &&
+          incoming().employerUid == existing().employerUid &&
+          incoming().employeeUid == existing().employeeUid &&
+          incoming().dailyPayUgx == existing().dailyPayUgx &&
+          (!('workerPayUgx' in existing()) || incoming().workerPayUgx == existing().workerPayUgx) &&
+          (!('commissionPercent' in existing()) || incoming().commissionPercent == existing().commissionPercent) &&
+          incoming().commissionUgx == existing().commissionUgx &&
+          incoming().totalEmployerPayUgx == existing().totalEmployerPayUgx &&
+          incoming().otpCode == existing().otpCode &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          (
+            (
+              existing().status == 'pending_otp' &&
+              incoming().status == 'hired_verified' &&
+              incoming().otpVerified == true &&
+              incoming().hiredAt == request.time &&
+              incoming().diff(existing()).affectedKeys().hasOnly(['status', 'otpVerified', 'hiredAt', 'updatedAt'])
+            ) ||
+            (
+              existing().status == 'hired_verified' &&
+              incoming().status == 'paid' &&
+              incoming().otpVerified == true &&
+              incoming().paidAt == request.time &&
+              incoming().diff(existing()).affectedKeys().hasOnly(['status', 'paidAt', 'updatedAt'])
+            )
+          )
+        )
+      );
+      allow delete: if isValidId(bookingId) && isAdmin();
+    }
+
+    match /commissions/{commissionId} {
+      allow get: if isValidId(commissionId) && isVerifiedUser() && (
+        existing().employerUid == request.auth.uid ||
+        existing().employeeUid == request.auth.uid ||
+        isAdmin()
+      );
+      allow list: if isVerifiedUser() && (
+        resource.data.employerUid == request.auth.uid ||
+        resource.data.employeeUid == request.auth.uid ||
+        isAdmin()
+      );
+      allow create: if isValidId(commissionId) && isVerifiedUser() &&
+        isNotSuspended() &&
+        isValidCommissionRecord(incoming()) &&
+        incoming().employerUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        exists(/databases/$(database)/documents/bookings/$(incoming().bookingId));
+      allow update, delete: if isValidId(commissionId) && isAdmin();
+    }
+
+    match /premiumTransactions/{txId} {
+      allow get: if isValidId(txId) && isVerifiedUser() && (
+        existing().userUid == request.auth.uid || isAdmin()
+      );
+      allow list: if isVerifiedUser() && (
+        resource.data.userUid == request.auth.uid || isAdmin()
+      );
+      allow create: if isValidId(txId) && isVerifiedUser() &&
+        isNotSuspended() &&
+        isValidPremiumTransaction(incoming()) &&
+        incoming().userUid == request.auth.uid &&
+        incoming().createdAt == request.time;
+      allow update, delete: if isValidId(txId) && isAdmin();
+    }
+
+    match /adminNotifications/{notifId} {
+      allow get: if isValidId(notifId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(notifId) && isVerifiedUser() &&
+        isValidAdminNotification(incoming()) &&
+        incoming().actorUid == request.auth.uid &&
+        incoming().isRead == false &&
+        incoming().createdAt == request.time;
+      allow update: if isValidId(notifId) && isAdmin() && isValidAdminNotification(incoming()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['isRead']);
+      allow delete: if isValidId(notifId) && isAdmin();
+    }
+  }
+}

@@ -1,0 +1,325 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user account containing personal contact details and role (employee, employer, or admin).",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "email": { "type": "string", "format": "email", "maxLength": 200 },
+        "role": { "type": "string", "enum": ["employee", "employer", "admin"] },
+        "fullName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "phoneNumber": { "type": "string", "minLength": 9, "maxLength": 20 },
+        "location": {
+          "type": "string",
+          "enum": ["Kampala Central", "Nakawa", "Ntinda", "Industrial Area", "Wakiso", "Entebbe"]
+        },
+        "sex": { "type": "string", "enum": ["Male", "Female", "Prefer not to say"] },
+        "adminTitle": { "type": "string", "maxLength": 100 },
+        "adminBio": { "type": "string", "maxLength": 400 },
+        "companyName": { "type": "string", "maxLength": 120 },
+        "businessBio": { "type": "string", "maxLength": 300 },
+        "primaryTrade": { "type": "string", "maxLength": 60 },
+        "skillsLine": { "type": "string", "maxLength": 200 },
+        "expectedDailyUgx": { "type": "number" },
+        "isPremium": { "type": "boolean" },
+        "premiumPlan": { "type": "string", "maxLength": 80 },
+        "status": { "type": "string", "enum": ["active", "suspended"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "role", "fullName", "phoneNumber", "location", "sex", "isPremium", "createdAt", "updatedAt"]
+    },
+    "AdminProfile": {
+      "title": "AdminProfile",
+      "description": "Verified platform administrator record with bio data.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "email": { "type": "string", "format": "email", "maxLength": 200 },
+        "fullName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "phoneNumber": { "type": "string", "minLength": 9, "maxLength": 20 },
+        "location": {
+          "type": "string",
+          "enum": ["Kampala Central", "Nakawa", "Ntinda", "Industrial Area", "Wakiso", "Entebbe"]
+        },
+        "sex": { "type": "string", "enum": ["Male", "Female", "Prefer not to say"] },
+        "adminTitle": { "type": "string", "maxLength": 100 },
+        "adminBio": { "type": "string", "maxLength": 400 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "fullName", "phoneNumber", "location", "sex", "createdAt", "updatedAt"]
+    },
+    "WorkerPublicProfile": {
+      "title": "WorkerPublicProfile",
+      "description": "Public non-PII worker card displayed on the Reliable Youth roster and profile pages.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "fullName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "location": {
+          "type": "string",
+          "enum": ["Kampala Central", "Nakawa", "Ntinda", "Industrial Area", "Wakiso", "Entebbe"]
+        },
+        "sex": { "type": "string", "enum": ["Male", "Female", "Prefer not to say"] },
+        "primaryTrade": {
+          "type": "string",
+          "enum": ["Warehouse & Logistics", "Events & Hospitality", "Trades & Maintenance", "Delivery & Errands", "Retail & Merchandising"]
+        },
+        "skillsLine": { "type": "string", "minLength": 3, "maxLength": 200 },
+        "expectedDailyUgx": { "type": "number" },
+        "shiftsCompleted": { "type": "number" },
+        "onTimeRate": { "type": "number" },
+        "availableStatus": { "type": "string", "enum": ["Ready Today", "Ready Tomorrow"] },
+        "isPremium": { "type": "boolean" },
+        "bio": { "type": "string", "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "fullName", "location", "sex", "primaryTrade", "skillsLine", "expectedDailyUgx", "shiftsCompleted", "onTimeRate", "availableStatus", "isPremium", "createdAt", "updatedAt"]
+    },
+    "EmployerPublicProfile": {
+      "title": "EmployerPublicProfile",
+      "description": "Public non-PII employer profile displayed when employees inspect an employer and leave reviews.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "companyName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "contactPerson": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "location": {
+          "type": "string",
+          "enum": ["Kampala Central", "Nakawa", "Ntinda", "Industrial Area", "Wakiso", "Entebbe"]
+        },
+        "sex": { "type": "string", "enum": ["Male", "Female", "Prefer not to say"] },
+        "isPremium": { "type": "boolean" },
+        "bio": { "type": "string", "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "companyName", "contactPerson", "location", "sex", "isPremium", "createdAt", "updatedAt"]
+    },
+    "ProfileReview": {
+      "title": "ProfileReview",
+      "description": "Mutual review between an employer and an employee displayed on their profile pages.",
+      "type": "object",
+      "properties": {
+        "targetUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "targetName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "targetRole": { "type": "string", "enum": ["employee", "employer"] },
+        "reviewerUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "reviewerName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "reviewerRole": { "type": "string", "enum": ["employee", "employer", "admin"] },
+        "rating": { "type": "number" },
+        "comment": { "type": "string", "minLength": 3, "maxLength": 400 },
+        "shiftTitle": { "type": "string", "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["targetUid", "targetName", "targetRole", "reviewerUid", "reviewerName", "reviewerRole", "rating", "comment", "createdAt"]
+    },
+    "DailyShift": {
+      "title": "DailyShift",
+      "description": "Daily paid shift posted by an employer.",
+      "type": "object",
+      "properties": {
+        "employerUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "title": { "type": "string", "minLength": 3, "maxLength": 120 },
+        "employer": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "category": {
+          "type": "string",
+          "enum": ["Warehouse & Logistics", "Events & Hospitality", "Trades & Maintenance", "Delivery & Errands", "Retail & Merchandising"]
+        },
+        "location": {
+          "type": "string",
+          "enum": ["Kampala Central", "Nakawa", "Ntinda", "Industrial Area", "Wakiso", "Entebbe"]
+        },
+        "shiftDate": { "type": "string", "minLength": 2, "maxLength": 40 },
+        "shiftHours": { "type": "string", "minLength": 3, "maxLength": 40 },
+        "dailyPayUgx": { "type": "number" },
+        "slotsOpen": { "type": "number" },
+        "slotsTotal": { "type": "number" },
+        "payoutMethod": { "type": "string", "maxLength": 100 },
+        "requirements": { "type": "string", "maxLength": 200 },
+        "description": { "type": "string", "maxLength": 500 },
+        "urgentToday": { "type": "boolean" },
+        "expressFiveMin": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["open", "filled", "closed"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["employerUid", "title", "employer", "category", "location", "shiftDate", "shiftHours", "dailyPayUgx", "slotsOpen", "slotsTotal", "payoutMethod", "requirements", "description", "urgentToday", "expressFiveMin", "status", "createdAt", "updatedAt"]
+    },
+    "ShiftApplication": {
+      "title": "ShiftApplication",
+      "description": "Application submitted by a youth worker for a daily shift.",
+      "type": "object",
+      "properties": {
+        "shiftId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "shiftTitle": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "employerUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "employerName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "employeeUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "employeeName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "employeePhone": { "type": "string", "minLength": 9, "maxLength": 20 },
+        "employeeLocation": { "type": "string", "maxLength": 60 },
+        "employeeSex": { "type": "string", "enum": ["Male", "Female", "Prefer not to say"] },
+        "dailyPayUgx": { "type": "number" },
+        "commissionPercent": { "type": "number" },
+        "commissionUgx": { "type": "number" },
+        "netPayUgx": { "type": "number" },
+        "experienceNote": { "type": "string", "maxLength": 300 },
+        "hasNationalId": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["pending", "accepted", "rejected"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["shiftId", "shiftTitle", "employerUid", "employerName", "employeeUid", "employeeName", "employeePhone", "employeeLocation", "employeeSex", "dailyPayUgx", "experienceNote", "hasNationalId", "status", "createdAt", "updatedAt"]
+    },
+    "Booking": {
+      "title": "Booking",
+      "description": "Confirmed worker booking with 6-digit OTP verification, hire tracking, and wage/commission payment.",
+      "type": "object",
+      "properties": {
+        "shiftId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "shiftTitle": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "employerUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "employerName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "employerPhone": { "type": "string", "minLength": 9, "maxLength": 20 },
+        "employeeUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "employeeName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "employeePhone": { "type": "string", "minLength": 9, "maxLength": 20 },
+        "location": { "type": "string", "maxLength": 60 },
+        "employeeSex": { "type": "string", "enum": ["Male", "Female", "Prefer not to say"] },
+        "dailyPayUgx": { "type": "number" },
+        "workerPayUgx": { "type": "number" },
+        "commissionPercent": { "type": "number" },
+        "commissionUgx": { "type": "number" },
+        "totalEmployerPayUgx": { "type": "number" },
+        "otpCode": { "type": "string", "pattern": "^[0-9]{6}$" },
+        "otpVerified": { "type": "boolean" },
+        "expressFiveMin": { "type": "boolean" },
+        "taskSummary": { "type": "string", "maxLength": 300 },
+        "status": { "type": "string", "enum": ["pending_otp", "hired_verified", "paid"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "hiredAt": { "type": "string", "format": "date-time" },
+        "paidAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["shiftId", "shiftTitle", "employerUid", "employerName", "employerPhone", "employeeUid", "employeeName", "location", "employeeSex", "dailyPayUgx", "commissionUgx", "totalEmployerPayUgx", "otpCode", "otpVerified", "expressFiveMin", "status", "createdAt", "updatedAt"]
+    },
+    "CommissionRecord": {
+      "title": "CommissionRecord",
+      "description": "Platform commission collected from employer after successful hire and payment.",
+      "type": "object",
+      "properties": {
+        "bookingId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "employerUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "employerName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "employeeUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "employeeName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "shiftTitle": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "grossPayUgx": { "type": "number" },
+        "wageUgx": { "type": "number" },
+        "commissionPercent": { "type": "number" },
+        "commissionUgx": { "type": "number" },
+        "status": { "type": "string", "enum": ["collected"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["bookingId", "employerUid", "employerName", "employeeUid", "employeeName", "shiftTitle", "wageUgx", "commissionUgx", "status", "createdAt"]
+    },
+    "PremiumTransaction": {
+      "title": "PremiumTransaction",
+      "description": "UGX 5,000 premium upgrade transaction for express 5-minute dispatch or priority youth placement.",
+      "type": "object",
+      "properties": {
+        "userUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "userName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "userRole": { "type": "string", "enum": ["employee", "employer"] },
+        "planName": { "type": "string", "minLength": 3, "maxLength": 100 },
+        "amountUgx": { "type": "number" },
+        "paymentPhone": { "type": "string", "minLength": 9, "maxLength": 20 },
+        "status": { "type": "string", "enum": ["completed"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userUid", "userName", "userRole", "planName", "amountUgx", "paymentPhone", "status", "createdAt"]
+    },
+    "AdminNotification": {
+      "title": "AdminNotification",
+      "description": "Real-time notification sent to Admin when a worker is hired (OTP verified), paid, upgraded to premium, or reviewed.",
+      "type": "object",
+      "properties": {
+        "type": { "type": "string", "enum": ["worker_hired", "worker_paid_commission", "premium_upgrade", "review_posted"] },
+        "title": { "type": "string", "minLength": 3, "maxLength": 120 },
+        "message": { "type": "string", "minLength": 5, "maxLength": 350 },
+        "bookingId": { "type": "string", "maxLength": 128 },
+        "actorUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "amountUgx": { "type": "number" },
+        "commissionUgx": { "type": "number" },
+        "isRead": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["type", "title", "message", "bookingId", "actorUid", "amountUgx", "commissionUgx", "isRead", "createdAt"]
+    },
+    "PlatformSettings": {
+      "title": "PlatformSettings",
+      "description": "Platform-wide commission settings managed exclusively by the owner Admin.",
+      "type": "object",
+      "properties": {
+        "commissionPercent": { "type": "number" },
+        "updatedBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["commissionPercent", "updatedBy", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminProfile" },
+      "description": "Verified platform administrator profiles with bio data."
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user account profiles with PII (phoneNumber, email, location, sex)."
+    },
+    "/workerProfiles/{workerId}": {
+      "schema": { "$ref": "#/entities/WorkerPublicProfile" },
+      "description": "Public non-PII worker profiles visible on the Reliable Youth board and profile pages."
+    },
+    "/employerProfiles/{employerId}": {
+      "schema": { "$ref": "#/entities/EmployerPublicProfile" },
+      "description": "Public non-PII employer profiles visible when employees open employer pages and leave reviews."
+    },
+    "/reviews/{reviewId}": {
+      "schema": { "$ref": "#/entities/ProfileReview" },
+      "description": "Mutual reviews posted by employers and employees on each other's profile pages."
+    },
+    "/shifts/{shiftId}": {
+      "schema": { "$ref": "#/entities/DailyShift" },
+      "description": "Open daily work shifts posted by verified employers."
+    },
+    "/shiftApplications/{applicationId}": {
+      "schema": { "$ref": "#/entities/ShiftApplication" },
+      "description": "Youth applications submitted for shifts."
+    },
+    "/bookings/{bookingId}": {
+      "schema": { "$ref": "#/entities/Booking" },
+      "description": "Confirmed bookings tracked through OTP verification, hire, and commission payment."
+    },
+    "/commissions/{commissionId}": {
+      "schema": { "$ref": "#/entities/CommissionRecord" },
+      "description": "Admin commission ledger settled by employers after worker payout."
+    },
+    "/premiumTransactions/{txId}": {
+      "schema": { "$ref": "#/entities/PremiumTransaction" },
+      "description": "UGX 5,000 premium upgrade receipts for employees and employers."
+    },
+    "/adminNotifications/{notifId}": {
+      "schema": { "$ref": "#/entities/AdminNotification" },
+      "description": "Admin alert feed for hires, payouts, commissions, premium upgrades, and reviews."
+    },
+    "/platformSettings/{settingId}": {
+      "schema": { "$ref": "#/entities/PlatformSettings" },
+      "description": "Platform commission percentage configuration managed by the owner Admin."
+    }
+  }
+}

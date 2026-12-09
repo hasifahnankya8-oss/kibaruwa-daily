@@ -1,0 +1,6 @@
+{
+  "name": "KIBARUWA DAILY",
+  "description": "Find Daily Income Today — connecting unemployed youth with verified employers for same-day shifts, reliable talent, and instant daily payouts.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
