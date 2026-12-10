@@ -26,6 +26,7 @@ import {
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AdminPortal } from './components/AdminPortal';
 import { AuthAndOnboardingModal } from './components/AuthAndOnboardingModal';
+import { EscrowPaymentModal } from './components/EscrowPaymentModal';
 import { Footer } from './components/Footer';
 import { HeroSection } from './components/HeroSection';
 import { HowItWorksSection } from './components/HowItWorksSection';
@@ -60,6 +61,9 @@ import {
   BookingRecord,
   CommissionRecord,
   DailyShift,
+  JobPayment,
+  MobileMoneyNetwork,
+  MobileMoneyTransaction,
   PremiumTransaction,
   ProfilePageTarget,
   ProfileReview,
@@ -119,12 +123,17 @@ export default function App() {
   const [employerApplications, setEmployerApplications] = useState<ShiftApplicationRecord[]>([]);
   const [employeeBookings, setEmployeeBookings] = useState<BookingRecord[]>([]);
   const [employerBookings, setEmployerBookings] = useState<BookingRecord[]>([]);
+  const [employerJobPayments, setEmployerJobPayments] = useState<JobPayment[]>([]);
+  const [workerJobPayments, setWorkerJobPayments] = useState<JobPayment[]>([]);
 
   const [adminAllApplications, setAdminAllApplications] = useState<ShiftApplicationRecord[]>([]);
   const [adminAllBookings, setAdminAllBookings] = useState<BookingRecord[]>([]);
+  const [adminAllJobPayments, setAdminAllJobPayments] = useState<JobPayment[]>([]);
   const [adminNotifications, setAdminNotifications] = useState<AdminNotification[]>([]);
   const [adminCommissions, setAdminCommissions] = useState<CommissionRecord[]>([]);
   const [adminPremiumTxs, setAdminPremiumTxs] = useState<PremiumTransaction[]>([]);
+  const [userTransactions, setUserTransactions] = useState<MobileMoneyTransaction[]>([]);
+  const [adminAllTransactions, setAdminAllTransactions] = useState<MobileMoneyTransaction[]>([]);
   const [adminUsers, setAdminUsers] = useState<UserProfile[]>([]);
 
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
@@ -134,6 +143,10 @@ export default function App() {
 
   const [isPremiumModalOpen, setIsPremiumModalOpen] = useState(false);
   const [premiumSubmitting, setPremiumSubmitting] = useState(false);
+  const [selectedBookingForEscrow, setSelectedBookingForEscrow] = useState<BookingRecord | null>(
+    null
+  );
+  const [escrowSubmitting, setEscrowSubmitting] = useState(false);
 
   const [selectedProfileTarget, setSelectedProfileTarget] = useState<ProfilePageTarget | null>(
     null
@@ -338,12 +351,18 @@ export default function App() {
         setEmployerApplications([]);
         setEmployeeBookings([]);
         setEmployerBookings([]);
+        setEmployerJobPayments([]);
+        setWorkerJobPayments([]);
         setAdminAllApplications([]);
         setAdminAllBookings([]);
+        setAdminAllJobPayments([]);
         setAdminNotifications([]);
         setAdminCommissions([]);
         setAdminPremiumTxs([]);
+        setUserTransactions([]);
+        setAdminAllTransactions([]);
         setAdminUsers([]);
+        setSelectedBookingForEscrow(null);
       } else {
         setProfileLoaded(false);
       }
@@ -531,8 +550,96 @@ export default function App() {
       )
     );
 
+    unsubs.push(
+      onSnapshot(
+        query(collection(db, 'job_payments'), where('employer_id', '==', firebaseUser.uid)),
+        (snap) => {
+          const list: JobPayment[] = snap.docs.map((d) => {
+            const raw = d.data();
+            return {
+              id: d.id,
+              ...(raw as Omit<JobPayment, 'id'>),
+              created_at_ms: toMillis(raw.created_at),
+              approved_at_ms: toMillis(raw.approved_at),
+              worker_done_at_ms: toMillis(raw.worker_done_at),
+              employer_confirmed_at_ms: toMillis(raw.employer_confirmed_at),
+              paid_to_worker_at_ms: toMillis(raw.paid_to_worker_at),
+            };
+          });
+          list.sort((a, b) => (b.created_at_ms ?? 0) - (a.created_at_ms ?? 0));
+          setEmployerJobPayments(list);
+        },
+        (error) => handleFirestoreError(error, OperationType.LIST, 'job_payments')
+      )
+    );
+
+    unsubs.push(
+      onSnapshot(
+        query(collection(db, 'job_payments'), where('worker_id', '==', firebaseUser.uid)),
+        (snap) => {
+          const list: JobPayment[] = snap.docs.map((d) => {
+            const raw = d.data();
+            return {
+              id: d.id,
+              ...(raw as Omit<JobPayment, 'id'>),
+              created_at_ms: toMillis(raw.created_at),
+              approved_at_ms: toMillis(raw.approved_at),
+              worker_done_at_ms: toMillis(raw.worker_done_at),
+              employer_confirmed_at_ms: toMillis(raw.employer_confirmed_at),
+              paid_to_worker_at_ms: toMillis(raw.paid_to_worker_at),
+            };
+          });
+          list.sort((a, b) => (b.created_at_ms ?? 0) - (a.created_at_ms ?? 0));
+          setWorkerJobPayments(list);
+        },
+        (error) => handleFirestoreError(error, OperationType.LIST, 'job_payments')
+      )
+    );
+
+    unsubs.push(
+      onSnapshot(
+        query(collection(db, 'transactions'), where('user_id', '==', firebaseUser.uid)),
+        (snap) => {
+          const list: MobileMoneyTransaction[] = snap.docs.map((d) => {
+            const raw = d.data();
+            return {
+              id: d.id,
+              ...(raw as Omit<MobileMoneyTransaction, 'id'>),
+              created_at_ms: toMillis(raw.created_at),
+              reviewed_at_ms: toMillis(raw.reviewed_at),
+            };
+          });
+          list.sort((a, b) => (b.created_at_ms ?? 0) - (a.created_at_ms ?? 0));
+          setUserTransactions(list);
+        },
+        (error) => handleFirestoreError(error, OperationType.LIST, 'transactions')
+      )
+    );
+
     // Owner Admin global monitoring listeners
     if (firebaseUser.emailVerified && firebaseUser.email === ADMIN_BOOTSTRAP_EMAIL) {
+      unsubs.push(
+        onSnapshot(
+          collection(db, 'job_payments'),
+          (snap) => {
+            const list: JobPayment[] = snap.docs.map((d) => {
+              const raw = d.data();
+              return {
+                id: d.id,
+                ...(raw as Omit<JobPayment, 'id'>),
+                created_at_ms: toMillis(raw.created_at),
+                approved_at_ms: toMillis(raw.approved_at),
+                worker_done_at_ms: toMillis(raw.worker_done_at),
+                employer_confirmed_at_ms: toMillis(raw.employer_confirmed_at),
+                paid_to_worker_at_ms: toMillis(raw.paid_to_worker_at),
+              };
+            });
+            list.sort((a, b) => (b.created_at_ms ?? 0) - (a.created_at_ms ?? 0));
+            setAdminAllJobPayments(list);
+          },
+          (error) => handleFirestoreError(error, OperationType.LIST, 'job_payments')
+        )
+      );
       unsubs.push(
         onSnapshot(
           collection(db, 'adminNotifications'),
@@ -625,6 +732,26 @@ export default function App() {
 
       unsubs.push(
         onSnapshot(
+          collection(db, 'transactions'),
+          (snap) => {
+            const list: MobileMoneyTransaction[] = snap.docs.map((d) => {
+              const raw = d.data();
+              return {
+                id: d.id,
+                ...(raw as Omit<MobileMoneyTransaction, 'id'>),
+                created_at_ms: toMillis(raw.created_at),
+                reviewed_at_ms: toMillis(raw.reviewed_at),
+              };
+            });
+            list.sort((a, b) => (b.created_at_ms ?? 0) - (a.created_at_ms ?? 0));
+            setAdminAllTransactions(list);
+          },
+          (error) => handleFirestoreError(error, OperationType.LIST, 'transactions')
+        )
+      );
+
+      unsubs.push(
+        onSnapshot(
           collection(db, 'users'),
           (snap) => {
             const list: UserProfile[] = snap.docs.map((d) => {
@@ -667,6 +794,23 @@ export default function App() {
     if (userProfile?.role === 'employee') return employeeBookings;
     return [];
   }, [userProfile?.role, employerBookings, employeeBookings]);
+
+  const allMyJobPayments = useMemo(() => {
+    if (userProfile?.role === 'employer') return employerJobPayments;
+    if (userProfile?.role === 'employee') return workerJobPayments;
+    return [];
+  }, [userProfile?.role, employerJobPayments, workerJobPayments]);
+
+  const findJobPaymentForBooking = useCallback(
+    (bookingId: string, sourceList: JobPayment[]): JobPayment | null => {
+      return (
+        sourceList.find((jp) => jp.booking_id === bookingId && jp.status !== 'rejected') ??
+        sourceList.find((jp) => jp.booking_id === bookingId) ??
+        null
+      );
+    },
+    []
+  );
 
   const appliedShiftIds = useMemo(
     () => employeeApplications.map((a) => a.shiftId),
@@ -1179,7 +1323,8 @@ export default function App() {
           : userProfile.location
       ) as ValidLocation;
 
-      batch.set(doc(db, 'bookings', bookingId), {
+      const newBooking: BookingRecord = {
+        id: bookingId,
         shiftId: app.shiftId,
         shiftTitle: app.shiftTitle,
         employerUid: firebaseUser.uid,
@@ -1200,14 +1345,38 @@ export default function App() {
         expressFiveMin: Boolean(userProfile.isPremium),
         taskSummary: `Shift application accepted for ${app.shiftTitle}`,
         status: 'pending_otp',
+      };
+
+      batch.set(doc(db, 'bookings', bookingId), {
+        shiftId: newBooking.shiftId,
+        shiftTitle: newBooking.shiftTitle,
+        employerUid: newBooking.employerUid,
+        employerName: newBooking.employerName,
+        employerPhone: newBooking.employerPhone,
+        employeeUid: newBooking.employeeUid,
+        employeeName: newBooking.employeeName,
+        employeePhone: newBooking.employeePhone,
+        location: newBooking.location,
+        employeeSex: newBooking.employeeSex,
+        dailyPayUgx: newBooking.dailyPayUgx,
+        workerPayUgx: newBooking.workerPayUgx,
+        commissionPercent: newBooking.commissionPercent,
+        commissionUgx: newBooking.commissionUgx,
+        totalEmployerPayUgx: newBooking.totalEmployerPayUgx,
+        otpCode: newBooking.otpCode,
+        otpVerified: false,
+        expressFiveMin: newBooking.expressFiveMin,
+        taskSummary: newBooking.taskSummary,
+        status: 'pending_otp',
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       });
 
       await batch.commit();
       setSelectedAppForHireConfirm(null);
+      setSelectedBookingForEscrow(newBooking);
       setFeedbackBanner(
-        `Hired ${app.employeeName}! 6-digit arrival OTP generated and sent to ${app.employeeName}'s Employee Dashboard.`
+        `Hired ${app.employeeName}! Please submit the full Mobile Money escrow payment (UGX ${breakdown.totalEmployerPayUgx.toLocaleString('en-US')}) so Admin can hold it safely.`
       );
     } catch (error) {
       handleFirestoreError(error, OperationType.WRITE, `bookings/${bookingId}`);
@@ -1321,57 +1490,308 @@ export default function App() {
     }
   };
 
-  const handleConfirmPremiumUpgrade = async (paymentPhone: string, planName: string) => {
-    if (!firebaseUser || !userProfile || userProfile.role === 'admin') return;
+  const handleSubmitEscrowProof = async (data: {
+    booking: BookingRecord;
+    payment_method: MobileMoneyNetwork;
+    payer_phone: string;
+    employer_momo_id: string;
+    screenshot_url: string;
+  }): Promise<boolean> => {
+    if (!firebaseUser || !userProfile || userProfile.role === 'admin') return false;
+    if (userProfile.status === 'suspended') {
+      setFeedbackBanner('Your account is suspended. Contact platform support.');
+      return false;
+    }
+
+    setEscrowSubmitting(true);
+    const jpId = `jp_${Date.now()}`;
+    const notifId = `notif_escrow_${Date.now()}`;
+    const rate = data.booking.commissionPercent ?? commissionPercent;
+    const safeEmployerName = (data.booking.employerName || userProfile.companyName || userProfile.fullName)
+      .trim()
+      .slice(0, 120);
+    const safeEmployerPhone = (data.booking.employerPhone || userProfile.phoneNumber || '').trim();
+    const safeWorkerName = data.booking.employeeName.trim().slice(0, 100);
+    const safeWorkerPhone = (data.booking.employeePhone || '').trim();
+    const safeJobTitle = data.booking.shiftTitle.trim().slice(0, 120);
+
+    try {
+      const batch = writeBatch(db);
+      const payload: Record<string, unknown> = {
+        id: jpId,
+        job_id: data.booking.shiftId,
+        booking_id: data.booking.id,
+        employer_id: firebaseUser.uid,
+        worker_id: data.booking.employeeUid,
+        total_amount: data.booking.totalEmployerPayUgx,
+        commission_percent: rate,
+        commission_amount: 0,
+        worker_amount: 0,
+        payment_method: data.payment_method,
+        payer_phone: data.payer_phone.slice(0, 20),
+        employer_momo_id: data.employer_momo_id.slice(0, 80),
+        screenshot_url: data.screenshot_url,
+        worker_payout_status: 'not_ready',
+        status: 'pending_admin_approval',
+        created_at: serverTimestamp(),
+      };
+      if (safeJobTitle.length >= 2) payload.job_title = safeJobTitle;
+      if (safeEmployerName.length >= 2) payload.employer_name = safeEmployerName;
+      if (safeEmployerPhone.length >= 9 && safeEmployerPhone.length <= 20) {
+        payload.employer_phone = safeEmployerPhone;
+      }
+      if (safeWorkerName.length >= 2) payload.worker_name = safeWorkerName;
+      if (safeWorkerPhone.length >= 9 && safeWorkerPhone.length <= 20) {
+        payload.worker_phone = safeWorkerPhone;
+      }
+
+      batch.set(doc(db, 'job_payments', jpId), payload);
+
+      batch.set(doc(db, 'adminNotifications', notifId), {
+        type: 'escrow_payment_submitted',
+        title: `Escrow Deposit: ${safeEmployerName} (${data.payment_method})`.slice(0, 120),
+        message: `${safeEmployerName} paid full escrow UGX ${data.booking.totalEmployerPayUgx.toLocaleString('en-US')} via ${data.payment_method} (Ref: ${data.employer_momo_id}) for "${safeJobTitle}" (${safeWorkerName}). Confirm receipt to hold funds.`.slice(
+          0,
+          350
+        ),
+        bookingId: data.booking.id,
+        actorUid: firebaseUser.uid,
+        amountUgx: data.booking.totalEmployerPayUgx,
+        commissionUgx: 0,
+        isRead: false,
+        createdAt: serverTimestamp(),
+      });
+
+      await batch.commit();
+      setSelectedBookingForEscrow(null);
+      setFeedbackBanner(
+        `Escrow payment proof submitted (${data.employer_momo_id}). Admin will confirm and hold the payment safely.`
+      );
+      return true;
+    } catch (error) {
+      handleFirestoreError(error, OperationType.WRITE, `job_payments/${jpId}`);
+      return false;
+    } finally {
+      setEscrowSubmitting(false);
+    }
+  };
+
+  const handleApproveJobPayment = async (jp: JobPayment) => {
+    if (!isAdmin || !firebaseUser || jp.status !== 'pending_admin_approval') return;
+    try {
+      await updateDoc(doc(db, 'job_payments', jp.id), {
+        status: 'payment_held',
+        worker_payout_status: 'awaiting_job_done',
+        approved_at: serverTimestamp(),
+        reviewed_by: firebaseUser.uid,
+      });
+      setFeedbackBanner(
+        `Approved & held UGX ${jp.total_amount.toLocaleString('en-US')} for "${jp.job_title || jp.job_id}" (${jp.worker_name || 'Worker'} can now work and mark Job Done).`
+      );
+    } catch (error) {
+      handleFirestoreError(error, OperationType.UPDATE, `job_payments/${jp.id}`);
+    }
+  };
+
+  const handleRejectJobPayment = async (jp: JobPayment) => {
+    if (!isAdmin || !firebaseUser || jp.status !== 'pending_admin_approval') return;
+    try {
+      await updateDoc(doc(db, 'job_payments', jp.id), {
+        status: 'rejected',
+        rejection_reason: 'Payment not confirmed, contact support',
+        reviewed_by: firebaseUser.uid,
+      });
+      setFeedbackBanner(
+        `Rejected escrow proof (${jp.employer_momo_id}) for ${jp.employer_name || jp.payer_phone}. Payment was not held.`
+      );
+    } catch (error) {
+      handleFirestoreError(error, OperationType.UPDATE, `job_payments/${jp.id}`);
+    }
+  };
+
+  const handleWorkerMarkJobDone = async (jp: JobPayment) => {
+    if (!firebaseUser || !userProfile) return;
+    if (userProfile.status === 'suspended') {
+      setFeedbackBanner('Your account is suspended.');
+      return;
+    }
+    if (jp.status !== 'payment_held' || jp.worker_id !== firebaseUser.uid) return;
+
+    const notifId = `notif_jdone_${Date.now()}`;
+    try {
+      const batch = writeBatch(db);
+      batch.update(doc(db, 'job_payments', jp.id), {
+        status: 'worker_marked_done',
+        worker_payout_status: 'awaiting_employer_confirm',
+        worker_done_at: serverTimestamp(),
+      });
+      batch.set(doc(db, 'adminNotifications', notifId), {
+        type: 'escrow_job_done',
+        title: `Job Marked Done: ${jp.worker_name || userProfile.fullName}`.slice(0, 120),
+        message: `${jp.worker_name || userProfile.fullName} marked "${jp.job_title || jp.job_id}" as Job Done. Waiting for ${jp.employer_name || 'Employer'} to click Confirm Job Done.`.slice(
+          0,
+          350
+        ),
+        bookingId: jp.booking_id,
+        actorUid: firebaseUser.uid,
+        amountUgx: jp.total_amount,
+        commissionUgx: 0,
+        isRead: false,
+        createdAt: serverTimestamp(),
+      });
+      await batch.commit();
+      setFeedbackBanner(
+        `Marked "${jp.job_title || 'Shift'}" as Job Done! Waiting for the Employer to click "Confirm Job Done".`
+      );
+    } catch (error) {
+      handleFirestoreError(error, OperationType.UPDATE, `job_payments/${jp.id}`);
+    }
+  };
+
+  const handleEmployerConfirmJobDone = async (jp: JobPayment) => {
+    if (!firebaseUser || !userProfile) return;
+    if (userProfile.status === 'suspended') {
+      setFeedbackBanner('Your account is suspended.');
+      return;
+    }
+    if (jp.status !== 'worker_marked_done' || jp.employer_id !== firebaseUser.uid) return;
+
+    const rate = jp.commission_percent;
+    const commissionAmount = Math.round((jp.total_amount * rate) / 100);
+    const workerAmount = Math.max(0, jp.total_amount - commissionAmount);
+    const notifId = `notif_econf_${Date.now()}`;
+
+    try {
+      const batch = writeBatch(db);
+      batch.update(doc(db, 'job_payments', jp.id), {
+        status: 'employer_confirmed',
+        worker_payout_status: 'ready_for_payout',
+        commission_amount: commissionAmount,
+        worker_amount: workerAmount,
+        employer_confirmed_at: serverTimestamp(),
+      });
+      batch.set(doc(db, 'adminNotifications', notifId), {
+        type: 'escrow_confirmed',
+        title: `Ready for Worker Payout: ${jp.worker_name || 'Worker'}`.slice(0, 120),
+        message: `${jp.employer_name || userProfile.fullName} confirmed Job Done for "${jp.job_title || jp.job_id}". Commission (${rate}%): UGX ${commissionAmount.toLocaleString('en-US')}. Send Worker Pay: UGX ${workerAmount.toLocaleString('en-US')} to ${jp.worker_phone || 'worker phone'}.`.slice(
+          0,
+          350
+        ),
+        bookingId: jp.booking_id,
+        actorUid: firebaseUser.uid,
+        amountUgx: jp.total_amount,
+        commissionUgx: commissionAmount,
+        isRead: false,
+        createdAt: serverTimestamp(),
+      });
+      await batch.commit();
+      setFeedbackBanner(
+        `Job confirmed! Kibaruwa Commission (${rate}%): UGX ${commissionAmount.toLocaleString('en-US')}, Worker Pay: UGX ${workerAmount.toLocaleString('en-US')}. Admin will now send Mobile Money to the worker.`
+      );
+    } catch (error) {
+      handleFirestoreError(error, OperationType.UPDATE, `job_payments/${jp.id}`);
+    }
+  };
+
+  const handleAdminPayWorkerEscrow = async (jp: JobPayment, payoutMomoRef?: string) => {
+    if (!isAdmin || !firebaseUser || jp.status !== 'employer_confirmed') return;
+    const safeRef = (payoutMomoRef ?? '').trim().slice(0, 80);
+    const commId = `comm_${Date.now()}`;
+
+    try {
+      const bookingRef = doc(db, 'bookings', jp.booking_id);
+      const bookingSnap = await getDoc(bookingRef);
+
+      const batch = writeBatch(db);
+      const jpUpdate: Record<string, unknown> = {
+        status: 'paid_to_worker',
+        worker_payout_status: 'paid_to_worker',
+        paid_to_worker_at: serverTimestamp(),
+        reviewed_by: firebaseUser.uid,
+      };
+      if (safeRef) {
+        jpUpdate.payout_momo_ref = safeRef;
+      }
+      batch.update(doc(db, 'job_payments', jp.id), jpUpdate);
+
+      if (bookingSnap.exists() && bookingSnap.data().status !== 'paid') {
+        const bData = bookingSnap.data();
+        batch.update(bookingRef, {
+          status: 'paid',
+          otpVerified: true,
+          hiredAt: bData.hiredAt || serverTimestamp(),
+          paidAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      }
+
+      batch.set(doc(db, 'commissions', commId), {
+        bookingId: jp.booking_id,
+        employerUid: jp.employer_id,
+        employerName: (jp.employer_name || 'Employer').slice(0, 120),
+        employeeUid: jp.worker_id,
+        employeeName: (jp.worker_name || 'Worker').slice(0, 100),
+        shiftTitle: (jp.job_title || 'Daily Shift').slice(0, 120),
+        grossPayUgx: jp.total_amount,
+        wageUgx: jp.worker_amount,
+        commissionPercent: jp.commission_percent,
+        commissionUgx: jp.commission_amount,
+        status: 'collected',
+        createdAt: serverTimestamp(),
+      });
+
+      await batch.commit();
+      setFeedbackBanner(
+        `Paid UGX ${jp.worker_amount.toLocaleString('en-US')} to ${jp.worker_name || 'Worker'} and recorded UGX ${jp.commission_amount.toLocaleString('en-US')} (${jp.commission_percent}%) commission.`
+      );
+    } catch (error) {
+      handleFirestoreError(error, OperationType.WRITE, `job_payments/${jp.id}`);
+    }
+  };
+
+  const handleSubmitMobileMoneyPayment = async (data: {
+    plan: string;
+    amount: number;
+    payment_method: MobileMoneyNetwork;
+    payer_phone: string;
+    momo_transaction_id: string;
+    screenshot_url: string;
+  }): Promise<boolean> => {
+    if (!firebaseUser || !userProfile || userProfile.role === 'admin') return false;
+    if (userProfile.status === 'suspended') {
+      setFeedbackBanner('Your account is suspended. Contact platform support.');
+      return false;
+    }
+
     setPremiumSubmitting(true);
-    const txId = `prem_${Date.now()}`;
+    const txId = `tx_${Date.now()}`;
     const notifId = `notif_prem_${Date.now()}`;
 
     try {
       const batch = writeBatch(db);
-      batch.update(doc(db, 'users', firebaseUser.uid), {
-        isPremium: true,
-        premiumPlan: planName,
-        updatedAt: serverTimestamp(),
-      });
-
-      if (userProfile.role === 'employee') {
-        const wSnap = await getDoc(doc(db, 'workerProfiles', firebaseUser.uid));
-        if (wSnap.exists()) {
-          batch.update(doc(db, 'workerProfiles', firebaseUser.uid), {
-            isPremium: true,
-            updatedAt: serverTimestamp(),
-          });
-        }
-      } else {
-        const eSnap = await getDoc(doc(db, 'employerProfiles', firebaseUser.uid));
-        if (eSnap.exists()) {
-          batch.update(doc(db, 'employerProfiles', firebaseUser.uid), {
-            isPremium: true,
-            updatedAt: serverTimestamp(),
-          });
-        }
-      }
-
-      batch.set(doc(db, 'premiumTransactions', txId), {
-        userUid: firebaseUser.uid,
-        userName: userProfile.fullName,
-        userRole: userProfile.role,
-        planName,
-        amountUgx: 5000,
-        paymentPhone,
-        status: 'completed',
-        createdAt: serverTimestamp(),
+      batch.set(doc(db, 'transactions', txId), {
+        id: txId,
+        user_id: firebaseUser.uid,
+        user_name: userProfile.fullName.slice(0, 100),
+        user_role: userProfile.role,
+        plan: data.plan.slice(0, 100),
+        amount: data.amount,
+        payment_method: data.payment_method,
+        payer_phone: data.payer_phone,
+        momo_transaction_id: data.momo_transaction_id,
+        screenshot_url: data.screenshot_url,
+        status: 'pending',
+        created_at: serverTimestamp(),
       });
 
       batch.set(doc(db, 'adminNotifications', notifId), {
         type: 'premium_upgrade',
-        title: `Premium Upgrade: ${userProfile.fullName} (${userProfile.role})`,
-        message: `${userProfile.fullName} activated "${planName}" for UGX 5,000 via ${paymentPhone}.`,
+        title: `Mobile Money Claim: ${userProfile.fullName} (${data.payment_method})`.slice(0, 120),
+        message: `${userProfile.fullName} submitted ${data.payment_method} payment proof (UGX ${data.amount.toLocaleString('en-US')}, Ref: ${data.momo_transaction_id}, Phone: ${data.payer_phone}) for "${data.plan}". Awaiting Admin approval.`.slice(0, 350),
         bookingId: txId,
         actorUid: firebaseUser.uid,
-        amountUgx: 5000,
-        commissionUgx: 5000,
+        amountUgx: data.amount,
+        commissionUgx: 0,
         isRead: false,
         createdAt: serverTimestamp(),
       });
@@ -1379,12 +1799,74 @@ export default function App() {
       await batch.commit();
       setIsPremiumModalOpen(false);
       setFeedbackBanner(
-        `Premium activated (${planName}) for UGX 5,000! Admin has been notified.`
+        'Mobile Money proof submitted (Pending). Admin will confirm your payment before activating Premium.'
       );
+      return true;
     } catch (error) {
-      handleFirestoreError(error, OperationType.WRITE, `premiumTransactions/${txId}`);
+      handleFirestoreError(error, OperationType.WRITE, `transactions/${txId}`);
+      return false;
     } finally {
       setPremiumSubmitting(false);
+    }
+  };
+
+  const handleApproveTransaction = async (tx: MobileMoneyTransaction) => {
+    if (!isAdmin || !firebaseUser || tx.status !== 'pending') return;
+    try {
+      const [wSnap, eSnap] = await Promise.all([
+        getDoc(doc(db, 'workerProfiles', tx.user_id)),
+        getDoc(doc(db, 'employerProfiles', tx.user_id)),
+      ]);
+
+      const batch = writeBatch(db);
+      batch.update(doc(db, 'transactions', tx.id), {
+        status: 'approved',
+        reviewed_at: serverTimestamp(),
+        reviewed_by: firebaseUser.uid,
+      });
+
+      batch.update(doc(db, 'users', tx.user_id), {
+        isPremium: true,
+        premiumPlan: tx.plan.slice(0, 80),
+        updatedAt: serverTimestamp(),
+      });
+
+      if (wSnap.exists()) {
+        batch.update(doc(db, 'workerProfiles', tx.user_id), {
+          isPremium: true,
+          updatedAt: serverTimestamp(),
+        });
+      }
+      if (eSnap.exists()) {
+        batch.update(doc(db, 'employerProfiles', tx.user_id), {
+          isPremium: true,
+          updatedAt: serverTimestamp(),
+        });
+      }
+
+      await batch.commit();
+      setFeedbackBanner(
+        `Approved ${tx.payment_method} payment (${tx.momo_transaction_id}) and activated Premium for ${tx.user_name || tx.payer_phone}.`
+      );
+    } catch (error) {
+      handleFirestoreError(error, OperationType.UPDATE, `transactions/${tx.id}`);
+    }
+  };
+
+  const handleRejectTransaction = async (tx: MobileMoneyTransaction) => {
+    if (!isAdmin || !firebaseUser || tx.status !== 'pending') return;
+    try {
+      await updateDoc(doc(db, 'transactions', tx.id), {
+        status: 'rejected',
+        rejection_reason: 'Payment not confirmed, contact support',
+        reviewed_at: serverTimestamp(),
+        reviewed_by: firebaseUser.uid,
+      });
+      setFeedbackBanner(
+        `Rejected Mobile Money claim (${tx.momo_transaction_id}) for ${tx.user_name || tx.payer_phone}. Premium was not activated.`
+      );
+    } catch (error) {
+      handleFirestoreError(error, OperationType.UPDATE, `transactions/${tx.id}`);
     }
   };
 
@@ -1609,6 +2091,8 @@ export default function App() {
           bookings={adminAllBookings}
           commissions={adminCommissions}
           premiumTxs={adminPremiumTxs}
+          transactions={adminAllTransactions}
+          jobPayments={adminAllJobPayments}
           notifications={adminNotifications}
           users={adminUsers}
           reviews={reviews}
@@ -1624,6 +2108,11 @@ export default function App() {
           onToggleSuspendUser={handleAdminToggleSuspendUser}
           onDeleteUser={handleAdminDeleteUser}
           onUpdateCommissionPercent={handleUpdateCommissionPercent}
+          onApproveTransaction={handleApproveTransaction}
+          onRejectTransaction={handleRejectTransaction}
+          onApproveJobPayment={handleApproveJobPayment}
+          onRejectJobPayment={handleRejectJobPayment}
+          onPayWorkerEscrow={handleAdminPayWorkerEscrow}
           onOpenReceipt={(booking) => setSelectedReceiptBooking(booking)}
           feedbackBanner={feedbackBanner}
           onDismissFeedback={() => setFeedbackBanner(null)}
@@ -1641,6 +2130,11 @@ export default function App() {
         />
         <PaymentReceiptModal
           booking={selectedReceiptBooking}
+          jobPayment={
+            selectedReceiptBooking
+              ? findJobPaymentForBooking(selectedReceiptBooking.id, adminAllJobPayments)
+              : null
+          }
           viewerRole="admin"
           defaultCommissionPercent={commissionPercent}
           onClose={() => setSelectedReceiptBooking(null)}
@@ -1683,6 +2177,8 @@ export default function App() {
           myPostedShifts={myPostedShifts}
           myApplications={allMyApplications}
           myBookings={allMyBookings}
+          jobPayments={allMyJobPayments}
+          userTransactions={userTransactions}
           onGoogleSignIn={handleGoogleSignIn}
           onSignOut={handleSignOut}
           onSaveProfile={handleSaveProfile}
@@ -1695,6 +2191,9 @@ export default function App() {
           onDeclineApplication={handleDeclineApplication}
           onVerifyBookingOtp={handleVerifyBookingOtp}
           onPayBookingAndCommission={handlePayBookingAndCommission}
+          onOpenEscrowModal={(booking) => setSelectedBookingForEscrow(booking)}
+          onWorkerMarkJobDone={handleWorkerMarkJobDone}
+          onEmployerConfirmJobDone={handleEmployerConfirmJobDone}
           onOpenReceipt={(booking) => setSelectedReceiptBooking(booking)}
           feedbackBanner={feedbackBanner}
           onDismissFeedback={() => setFeedbackBanner(null)}
@@ -1703,9 +2202,24 @@ export default function App() {
         <PremiumUpgradeModal
           isOpen={isPremiumModalOpen}
           userProfile={userProfile}
+          userTransactions={userTransactions}
           isSubmitting={premiumSubmitting}
           onClose={() => setIsPremiumModalOpen(false)}
-          onConfirmUpgrade={handleConfirmPremiumUpgrade}
+          onSubmitPaymentProof={handleSubmitMobileMoneyPayment}
+        />
+
+        <EscrowPaymentModal
+          booking={selectedBookingForEscrow}
+          existingPayment={
+            selectedBookingForEscrow
+              ? findJobPaymentForBooking(selectedBookingForEscrow.id, employerJobPayments)
+              : null
+          }
+          userProfile={userProfile}
+          commissionPercent={commissionPercent}
+          isSubmitting={escrowSubmitting}
+          onClose={() => setSelectedBookingForEscrow(null)}
+          onSubmitEscrowProof={handleSubmitEscrowProof}
         />
 
         <ProfileReviewModal
@@ -1738,6 +2252,11 @@ export default function App() {
 
         <PaymentReceiptModal
           booking={selectedReceiptBooking}
+          jobPayment={
+            selectedReceiptBooking
+              ? findJobPaymentForBooking(selectedReceiptBooking.id, allMyJobPayments)
+              : null
+          }
           viewerRole={userProfile?.role === 'employer' ? 'employer' : 'employee'}
           defaultCommissionPercent={commissionPercent}
           onClose={() => setSelectedReceiptBooking(null)}
@@ -1785,6 +2304,8 @@ export default function App() {
           myPostedShifts={myPostedShifts}
           myApplications={allMyApplications}
           myBookings={allMyBookings}
+          jobPayments={allMyJobPayments}
+          userTransactions={userTransactions}
           onOpenAuth={(roleTab) => openAuthFor(roleTab ?? 'employee')}
           onSignOut={handleSignOut}
           onOpenPostModal={handleOpenPostShift}
@@ -1795,6 +2316,9 @@ export default function App() {
           onDeclineApplication={handleDeclineApplication}
           onVerifyBookingOtp={handleVerifyBookingOtp}
           onPayBookingAndCommission={handlePayBookingAndCommission}
+          onOpenEscrowModal={(booking) => setSelectedBookingForEscrow(booking)}
+          onWorkerMarkJobDone={handleWorkerMarkJobDone}
+          onEmployerConfirmJobDone={handleEmployerConfirmJobDone}
           onOpenReceipt={(booking) => setSelectedReceiptBooking(booking)}
         />
 
@@ -1855,9 +2379,24 @@ export default function App() {
       <PremiumUpgradeModal
         isOpen={isPremiumModalOpen}
         userProfile={userProfile}
+        userTransactions={userTransactions}
         isSubmitting={premiumSubmitting}
         onClose={() => setIsPremiumModalOpen(false)}
-        onConfirmUpgrade={handleConfirmPremiumUpgrade}
+        onSubmitPaymentProof={handleSubmitMobileMoneyPayment}
+      />
+
+      <EscrowPaymentModal
+        booking={selectedBookingForEscrow}
+        existingPayment={
+          selectedBookingForEscrow
+            ? findJobPaymentForBooking(selectedBookingForEscrow.id, employerJobPayments)
+            : null
+        }
+        userProfile={userProfile}
+        commissionPercent={commissionPercent}
+        isSubmitting={escrowSubmitting}
+        onClose={() => setSelectedBookingForEscrow(null)}
+        onSubmitEscrowProof={handleSubmitEscrowProof}
       />
 
       <ProfileReviewModal
@@ -1920,6 +2459,11 @@ export default function App() {
 
       <PaymentReceiptModal
         booking={selectedReceiptBooking}
+        jobPayment={
+          selectedReceiptBooking
+            ? findJobPaymentForBooking(selectedReceiptBooking.id, allMyJobPayments)
+            : null
+        }
         viewerRole={userProfile?.role === 'employer' ? 'employer' : 'employee'}
         defaultCommissionPercent={commissionPercent}
         onClose={() => setSelectedReceiptBooking(null)}

@@ -12,6 +12,13 @@
    - Transitioning `hired_verified` -> `paid` is terminal; once `status == 'paid'`, non-admins cannot mutate the booking again.
 6. **Commission & Settings Integrity**: `/commissions/{commissionId}` can only be created by the paying employer with `commissionUgx >= 0` referencing an existing booking owned by that employer, and cannot be deleted or edited by non-admins. `/platformSettings/{settingId}` is publicly readable (`get`) for transparent fee disclosure and writable exclusively by the owner Admin.
 7. **Admin Notifications**: Non-admin users may create notifications in `/adminNotifications/{notifId}` with `actorUid == request.auth.uid` and `isRead == false`, but only Admin can read, list, mark as read, or delete notifications.
+8. **Mobile Money Premium Transactions**: Users submitting `/transactions/{txId}` must set `user_id == request.auth.uid`, `status == 'pending'`, valid `payment_method` (`'MTN'` or `'Airtel'`), and a validated image proof. Non-admins can never set `isPremium: true` on `/users`, `/workerProfiles`, or `/employerProfiles` nor approve transactions—only the owner Admin can transition `pending` -> `approved` / `rejected` and activate Premium.
+9. **Job Escrow & Commission (`job_payments`) Integrity**:
+   - Only the booking's Employer (`employer_id == request.auth.uid`) may create `/job_payments/{paymentId}` referencing a valid booking with exact `total_amount == booking.totalEmployerPayUgx`, `status == 'pending_admin_approval'`, `worker_payout_status == 'not_ready'`, and `commission_amount == 0` / `worker_amount == 0`.
+   - Only the owner Admin can approve employer payment (`pending_admin_approval` -> `payment_held` / `worker_payout_status: 'awaiting_job_done'`) or reject it.
+   - Only the assigned worker (`worker_id == request.auth.uid`) can mark `"Job Done"` (`payment_held` -> `worker_marked_done`).
+   - Only the hiring employer (`employer_id == request.auth.uid`) can click `"Confirm Job Done"` (`worker_marked_done` -> `employer_confirmed`), at which point `commission_amount` (`total_amount * commission_percent / 100`) and `worker_amount` (`total_amount - commission_amount`) are calculated and validated mathematically by Firestore rules.
+   - Only the owner Admin can transition `employer_confirmed` -> `paid_to_worker` (`worker_payout_status: 'paid_to_worker'`). A worker can NEVER be paid before employer payment is Admin-approved AND employer has confirmed job completion.
 
 ## The "Dirty Dozen" Payloads (Expected: PERMISSION_DENIED)
 

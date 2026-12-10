@@ -206,9 +206,83 @@ export interface PremiumTransaction {
   status: 'completed';
 }
 
+export type MobileMoneyNetwork = 'MTN' | 'Airtel';
+export type TransactionStatus = 'pending' | 'approved' | 'rejected';
+
+export interface MobileMoneyTransaction {
+  id: string;
+  user_id: string;
+  user_name?: string;
+  user_role?: UserRole;
+  plan: string;
+  amount: number;
+  payment_method: MobileMoneyNetwork;
+  payer_phone: string;
+  momo_transaction_id: string;
+  screenshot_url: string;
+  status: TransactionStatus;
+  rejection_reason?: string;
+  reviewed_by?: string;
+  reviewed_at_ms?: number;
+  created_at_ms?: number;
+}
+
+export type JobPaymentStatus =
+  | 'pending_admin_approval'
+  | 'payment_held'
+  | 'worker_marked_done'
+  | 'employer_confirmed'
+  | 'paid_to_worker'
+  | 'rejected';
+
+export type WorkerPayoutStatus =
+  | 'not_ready'
+  | 'awaiting_job_done'
+  | 'awaiting_employer_confirm'
+  | 'ready_for_payout'
+  | 'paid_to_worker';
+
+export interface JobPayment {
+  id: string;
+  job_id: string;
+  booking_id: string;
+  job_title?: string;
+  employer_id: string;
+  employer_name?: string;
+  employer_phone?: string;
+  worker_id: string;
+  worker_name?: string;
+  worker_phone?: string;
+  total_amount: number;
+  commission_percent: number;
+  commission_amount: number;
+  worker_amount: number;
+  payment_method: MobileMoneyNetwork;
+  payer_phone: string;
+  employer_momo_id: string;
+  screenshot_url: string;
+  worker_payout_status: WorkerPayoutStatus;
+  status: JobPaymentStatus;
+  rejection_reason?: string;
+  payout_momo_ref?: string;
+  reviewed_by?: string;
+  approved_at_ms?: number;
+  worker_done_at_ms?: number;
+  employer_confirmed_at_ms?: number;
+  paid_to_worker_at_ms?: number;
+  created_at_ms?: number;
+}
+
 export interface AdminNotification {
   id: string;
-  type: 'worker_hired' | 'worker_paid_commission' | 'premium_upgrade' | 'review_posted';
+  type:
+    | 'worker_hired'
+    | 'worker_paid_commission'
+    | 'premium_upgrade'
+    | 'review_posted'
+    | 'escrow_payment_submitted'
+    | 'escrow_job_done'
+    | 'escrow_confirmed';
   title: string;
   message: string;
   bookingId: string;

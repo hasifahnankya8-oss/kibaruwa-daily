@@ -2,9 +2,11 @@ import { User } from 'firebase/auth';
 import {
   AlertTriangle,
   CheckCircle2,
+  Clock,
   FileText,
   Info,
   KeyRound,
+  Lock,
   LogOut,
   Plus,
   ShieldCheck,
@@ -16,10 +18,13 @@ import { useState } from 'react';
 import {
   BookingRecord,
   DailyShift,
+  JobPayment,
+  MobileMoneyTransaction,
   ProfilePageTarget,
   ShiftApplicationRecord,
   UserProfile,
 } from '../types/kibaruwa';
+import { MobileMoneyStatusCard } from './MobileMoneyStatusCard';
 import { computeCommissionBreakdown } from './Modals';
 
 interface RoleWorkspaceProps {
@@ -30,6 +35,8 @@ interface RoleWorkspaceProps {
   myPostedShifts: DailyShift[];
   myApplications: ShiftApplicationRecord[];
   myBookings: BookingRecord[];
+  jobPayments?: JobPayment[];
+  userTransactions?: MobileMoneyTransaction[];
   onOpenAuth: (roleTab?: 'employee' | 'employer') => void;
   onSignOut: () => Promise<void>;
   onOpenPostModal: () => void;
@@ -39,7 +46,10 @@ interface RoleWorkspaceProps {
   onRequestHireConfirm: (app: ShiftApplicationRecord) => void;
   onDeclineApplication: (appId: string) => Promise<void>;
   onVerifyBookingOtp: (booking: BookingRecord, enteredOtp: string) => Promise<boolean>;
-  onPayBookingAndCommission: (booking: BookingRecord) => Promise<void>;
+  onPayBookingAndCommission?: (booking: BookingRecord) => Promise<void>;
+  onOpenEscrowModal?: (booking: BookingRecord) => void;
+  onWorkerMarkJobDone?: (jp: JobPayment) => Promise<void>;
+  onEmployerConfirmJobDone?: (jp: JobPayment) => Promise<void>;
   onOpenReceipt: (booking: BookingRecord) => void;
 }
 
@@ -55,6 +65,8 @@ export function RoleWorkspace({
   myPostedShifts,
   myApplications,
   myBookings,
+  jobPayments = [],
+  userTransactions = [],
   onOpenAuth,
   onSignOut,
   onOpenPostModal,
@@ -64,7 +76,9 @@ export function RoleWorkspace({
   onRequestHireConfirm,
   onDeclineApplication,
   onVerifyBookingOtp,
-  onPayBookingAndCommission,
+  onOpenEscrowModal,
+  onWorkerMarkJobDone,
+  onEmployerConfirmJobDone,
   onOpenReceipt,
 }: RoleWorkspaceProps) {
   const [otpInputs, setOtpInputs] = useState<Record<string, string>>({});
@@ -174,21 +188,38 @@ export function RoleWorkspace({
 
   const isEmployer = userProfile.role === 'employer';
   const isSuspended = userProfile.status === 'suspended';
+  const latestPremiumTx = userTransactions[0] ?? null;
 
   const employerBookings = myBookings.filter((b) => b.employerUid === firebaseUser.uid);
   const employeeBookings = myBookings.filter((b) => b.employeeUid === firebaseUser.uid);
   const employerApplications = myApplications.filter((a) => a.employerUid === firebaseUser.uid);
   const employeeApplications = myApplications.filter((a) => a.employeeUid === firebaseUser.uid);
 
-  const employerPaidBookings = employerBookings.filter((b) => b.status === 'paid');
-  const employeePaidBookings = employeeBookings.filter((b) => b.status === 'paid');
+  const getJobPaymentForBooking = (bookingId: string): JobPayment | null =>
+    jobPayments.find((jp) => jp.booking_id === bookingId && jp.status !== 'rejected') ??
+    jobPayments.find((jp) => jp.booking_id === bookingId) ??
+    null;
+
+  const employerPaidBookings = employerBookings.filter(
+    (b) => b.status === 'paid' || getJobPaymentForBooking(b.id)?.status === 'paid_to_worker'
+  );
+  const employeePaidBookings = employeeBookings.filter(
+    (b) => b.status === 'paid' || getJobPaymentForBooking(b.id)?.status === 'paid_to_worker'
+  );
 
   const employeeEarningsTotals = employeePaidBookings.reduce(
     (acc, b) => {
-      const workerPay = b.workerPayUgx ?? Math.max(0, b.totalEmployerPayUgx - b.commissionUgx);
+      const jp = getJobPaymentForBooking(b.id);
+      const gross = jp?.total_amount ?? b.totalEmployerPayUgx;
+      const comm =
+        jp && jp.commission_amount > 0 ? jp.commission_amount : b.commissionUgx;
+      const workerPay =
+        jp && jp.worker_amount > 0
+          ? jp.worker_amount
+          : b.workerPayUgx ?? Math.max(0, gross - comm);
       return {
-        gross: acc.gross + b.totalEmployerPayUgx,
-        commission: acc.commission + b.commissionUgx,
+        gross: acc.gross + gross,
+        commission: acc.commission + comm,
         net: acc.net + workerPay,
       };
     },
@@ -315,7 +346,11 @@ export function RoleWorkspace({
               >
                 <Zap className="h-3.5 w-3.5 shrink-0" />
                 <span>
-                  {isEmployer ? 'Get Worker in 5 Mins (UGX 5,000)' : 'Upgrade to Priority (UGX 5,000)'}
+                  {latestPremiumTx?.status === 'pending'
+                    ? 'Payment Pending — View'
+                    : latestPremiumTx?.status === 'rejected'
+                    ? 'Upgrade to Premium (Retry)'
+                    : 'Upgrade to Premium'}
                 </span>
               </button>
             )}
@@ -337,6 +372,15 @@ export function RoleWorkspace({
               <span>Sign Out</span>
             </button>
           </div>
+        </div>
+
+        <div className="mt-6">
+          <MobileMoneyStatusCard
+            transactions={userTransactions}
+            isPremium={Boolean(userProfile.isPremium)}
+            isSuspended={isSuspended}
+            onOpenPremiumModal={onOpenPremiumModal}
+          />
         </div>
 
         {/* EMPLOYER DESK ONLY */}
@@ -508,14 +552,23 @@ export function RoleWorkspace({
               ) : (
                 <ul className="divide-y divide-slate-100">
                   {employerBookings.map((booking) => {
-                    const rate = booking.commissionPercent ?? commissionPercent;
+                    const jp = getJobPaymentForBooking(booking.id);
+                    const rate = jp?.commission_percent ?? booking.commissionPercent ?? commissionPercent;
+                    const totalPaid = jp?.total_amount ?? booking.totalEmployerPayUgx;
+                    const estCommission =
+                      jp && jp.commission_amount > 0
+                        ? jp.commission_amount
+                        : booking.commissionUgx;
                     const workerPay =
-                      booking.workerPayUgx ??
-                      Math.max(0, booking.totalEmployerPayUgx - booking.commissionUgx);
+                      jp && jp.worker_amount > 0
+                        ? jp.worker_amount
+                        : booking.workerPayUgx ?? Math.max(0, totalPaid - estCommission);
+                    const isPaid = booking.status === 'paid' || jp?.status === 'paid_to_worker';
+
                     return (
                       <li key={booking.id} className="px-5 py-5">
                         <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
-                          <div>
+                          <div className="min-w-0">
                             <p className="text-xs text-slate-500">
                               {booking.location} · {booking.employeeSex}
                               {booking.expressFiveMin ? ' · Express 5-Min Dispatch' : ''}
@@ -537,19 +590,27 @@ export function RoleWorkspace({
                                 }
                                 className="text-xs font-semibold text-emerald-800 underline underline-offset-2 cursor-pointer"
                               >
-                                Profile & Review Worker
+                                Profile &amp; Review Worker
                               </button>
                             </div>
                             <p className="font-mono-tabular mt-1 text-xs text-slate-600">
-                              Worker Pay: {formatUgx(workerPay)} · Admin Commission ({rate}%):{' '}
-                              {formatUgx(booking.commissionUgx)} · Total You Pay:{' '}
-                              {formatUgx(booking.totalEmployerPayUgx)}
+                              Total Escrow: {formatUgx(totalPaid)} · Kibaruwa Commission ({rate}%):{' '}
+                              {formatUgx(estCommission)} · Worker Pay ({100 - rate}%):{' '}
+                              {formatUgx(workerPay)}
                             </p>
+                            {jp && (
+                              <p className="mt-1 text-xs text-slate-500">
+                                Escrow Ref:{' '}
+                                <span className="font-mono-tabular font-semibold text-slate-700">
+                                  {jp.payment_method} · {jp.employer_momo_id}
+                                </span>
+                              </p>
+                            )}
                           </div>
 
-                          <div className="flex flex-col items-start gap-2 sm:flex-row sm:items-center">
+                          <div className="flex flex-col items-start gap-2.5 sm:items-end shrink-0">
                             {booking.status === 'pending_otp' && (
-                              <div className="flex flex-col gap-1.5">
+                              <div className="flex flex-col gap-1">
                                 <div className="flex flex-wrap items-center gap-2">
                                   <input
                                     type="text"
@@ -563,13 +624,13 @@ export function RoleWorkspace({
                                     }
                                     placeholder="6-digit OTP"
                                     aria-label={`Enter 6-digit OTP for ${booking.employeeName}`}
-                                    className="font-mono-tabular h-10 w-32 rounded-lg border border-slate-300 px-3 text-sm text-slate-900 focus:border-emerald-700 focus:outline-none focus:ring-1 focus:ring-emerald-700"
+                                    className="font-mono-tabular h-9 w-32 rounded-lg border border-slate-300 px-3 text-sm text-slate-900 focus:border-emerald-700 focus:outline-none focus:ring-1 focus:ring-emerald-700"
                                   />
                                   <button
                                     type="button"
                                     disabled={busyId === booking.id}
                                     onClick={() => handleVerifyClick(booking)}
-                                    className="h-10 rounded-lg bg-emerald-700 px-4 text-xs font-semibold text-white hover:bg-emerald-800 whitespace-nowrap cursor-pointer"
+                                    className="h-9 rounded-lg border border-emerald-700 bg-white px-3.5 text-xs font-semibold text-emerald-800 hover:bg-emerald-50 whitespace-nowrap cursor-pointer"
                                   >
                                     Verify OTP
                                   </button>
@@ -582,26 +643,82 @@ export function RoleWorkspace({
                               </div>
                             )}
 
-                            {booking.status === 'hired_verified' && (
-                              <button
-                                type="button"
-                                disabled={busyId === booking.id}
-                                onClick={async () => {
-                                  setBusyId(booking.id);
-                                  await onPayBookingAndCommission(booking);
-                                  setBusyId(null);
-                                }}
-                                className="rounded-lg bg-slate-900 px-4 py-2.5 text-xs font-semibold text-white hover:bg-slate-800 text-center cursor-pointer"
-                              >
-                                Pay {formatUgx(booking.totalEmployerPayUgx)} (Includes {rate}% Fee)
-                              </button>
+                            {!isPaid && (!jp || jp.status === 'rejected') && (
+                              <div className="flex flex-col items-start gap-1.5 sm:items-end">
+                                {jp?.status === 'rejected' && (
+                                  <span className="text-xs font-semibold text-red-700">
+                                    Previous MoMo proof rejected — resubmit payment proof
+                                  </span>
+                                )}
+                                <button
+                                  type="button"
+                                  disabled={isSuspended}
+                                  onClick={() => onOpenEscrowModal?.(booking)}
+                                  className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-4 py-2.5 text-xs font-semibold text-white hover:bg-slate-800 disabled:opacity-50 text-center cursor-pointer"
+                                >
+                                  <Lock className="h-3.5 w-3.5" />
+                                  Pay Full Escrow ({formatUgx(totalPaid)})
+                                </button>
+                              </div>
                             )}
 
-                            {booking.status === 'paid' && (
+                            {jp?.status === 'pending_admin_approval' && (
+                              <span className="inline-flex items-center gap-1.5 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-900">
+                                <Clock className="h-3.5 w-3.5 shrink-0" />
+                                Escrow Proof Submitted — Awaiting Admin Approval
+                              </span>
+                            )}
+
+                            {jp?.status === 'payment_held' && (
+                              <span className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-900">
+                                <Lock className="h-3.5 w-3.5 shrink-0" />
+                                Payment Held Safely — Waiting for Worker &ldquo;Job Done&rdquo;
+                              </span>
+                            )}
+
+                            {jp?.status === 'worker_marked_done' && (
+                              <div className="flex flex-col items-start gap-1.5 sm:items-end">
+                                <span className="text-xs font-semibold text-emerald-800">
+                                  Worker marked Job Done — confirm to calculate {rate}% commission &amp; release payout
+                                </span>
+                                <button
+                                  type="button"
+                                  disabled={isSuspended || busyId === jp.id}
+                                  onClick={async () => {
+                                    setBusyId(jp.id);
+                                    await onEmployerConfirmJobDone?.(jp);
+                                    setBusyId(null);
+                                  }}
+                                  className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-700 px-4 py-2.5 text-xs font-semibold text-white hover:bg-emerald-800 disabled:opacity-50 cursor-pointer"
+                                >
+                                  <CheckCircle2 className="h-4 w-4" />
+                                  {busyId === jp.id ? 'Confirming...' : 'Confirm Job Done'}
+                                </button>
+                              </div>
+                            )}
+
+                            {jp?.status === 'employer_confirmed' && (
+                              <div className="flex flex-wrap items-center gap-2.5">
+                                <span className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-900">
+                                  <Clock className="h-3.5 w-3.5" />
+                                  Job Confirmed — Admin Sending Worker Payout
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() => onOpenReceipt(booking)}
+                                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
+                                >
+                                  <FileText className="h-3.5 w-3.5" />
+                                  Receipt
+                                </button>
+                              </div>
+                            )}
+
+                            {isPaid && (
                               <div className="flex items-center gap-3">
                                 <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-800">
                                   <CheckCircle2 className="h-4 w-4" />
-                                  Paid & Commission Settled
+                                  Paid to Worker
                                 </span>
                                 <button
                                   type="button"
@@ -624,8 +741,8 @@ export function RoleWorkspace({
               {employerPaidBookings.length > 0 && (
                 <div className="border-t border-slate-200 bg-[#F8F9FA] px-5 py-3 text-xs text-slate-600">
                   {employerPaidBookings.length} completed payment receipt
-                  {employerPaidBookings.length === 1 ? '' : 's'} with full Worker Pay + Admin
-                  Commission breakdown available above.
+                  {employerPaidBookings.length === 1 ? '' : 's'} with Total Paid, Kibaruwa
+                  Commission, and Worker Received breakdown available above.
                 </div>
               )}
             </div>
@@ -687,16 +804,23 @@ export function RoleWorkspace({
               ) : (
                 <ul className="divide-y divide-slate-100">
                   {employeeBookings.map((booking) => {
-                    const rate = booking.commissionPercent ?? commissionPercent;
+                    const jp = getJobPaymentForBooking(booking.id);
+                    const rate = jp?.commission_percent ?? booking.commissionPercent ?? commissionPercent;
+                    const totalPaid = jp?.total_amount ?? booking.totalEmployerPayUgx;
+                    const commAmt =
+                      jp && jp.commission_amount > 0 ? jp.commission_amount : booking.commissionUgx;
                     const netPay =
-                      booking.workerPayUgx ??
-                      Math.max(0, booking.totalEmployerPayUgx - booking.commissionUgx);
+                      jp && jp.worker_amount > 0
+                        ? jp.worker_amount
+                        : booking.workerPayUgx ?? Math.max(0, totalPaid - commAmt);
+                    const isPaid = booking.status === 'paid' || jp?.status === 'paid_to_worker';
+
                     return (
                       <li
                         key={booking.id}
                         className="flex flex-col justify-between gap-4 px-5 py-5 sm:flex-row sm:items-center"
                       >
-                        <div>
+                        <div className="min-w-0">
                           <p className="text-xs text-slate-500">
                             {booking.employerName} · {booking.location} · Employer Phone:{' '}
                             <span className="font-mono-tabular">{booking.employerPhone}</span>
@@ -721,32 +845,87 @@ export function RoleWorkspace({
                             </button>
                           </div>
                           <p className="font-mono-tabular mt-1 text-xs text-slate-600">
-                            Shift Pay: {formatUgx(booking.totalEmployerPayUgx)} · Admin Commission (
-                            {rate}%): - {formatUgx(booking.commissionUgx)} ·{' '}
+                            Shift Pay: {formatUgx(totalPaid)} · Kibaruwa Commission ({rate}%): -{' '}
+                            {formatUgx(commAmt)} ·{' '}
                             <span className="font-semibold text-emerald-800">
-                              You Receive: {formatUgx(netPay)}
+                              You Receive ({100 - rate}%): {formatUgx(netPay)}
                             </span>
                           </p>
                         </div>
 
-                        <div className="shrink-0">
+                        <div className="flex flex-col items-start gap-2.5 sm:items-end shrink-0">
                           {booking.status === 'pending_otp' && (
-                            <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-right">
+                            <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-2.5 text-left sm:text-right">
                               <p className="text-xs font-medium text-amber-900">
                                 Share OTP at Site Check-In
                               </p>
-                              <p className="font-mono-tabular mt-0.5 text-2xl font-bold tracking-widest text-slate-900">
+                              <p className="font-mono-tabular mt-0.5 text-xl font-bold tracking-widest text-slate-900">
                                 {booking.otpCode}
                               </p>
                             </div>
                           )}
-                          {booking.status === 'hired_verified' && (
-                            <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-emerald-800">
-                              <CheckCircle2 className="h-4 w-4" />
-                              Hired (OTP Verified) — Awaiting Payout
+
+                          {!isPaid && (!jp || jp.status === 'rejected') && (
+                            <span className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700">
+                              <Clock className="h-3.5 w-3.5" />
+                              Waiting for Employer Escrow Payment
                             </span>
                           )}
-                          {booking.status === 'paid' && (
+
+                          {jp?.status === 'pending_admin_approval' && (
+                            <span className="inline-flex items-center gap-1.5 rounded-lg border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-900">
+                              <Clock className="h-3.5 w-3.5" />
+                              Employer Payment Pending Admin Approval
+                            </span>
+                          )}
+
+                          {jp?.status === 'payment_held' && (
+                            <div className="flex flex-col items-start gap-1.5 sm:items-end">
+                              <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-800">
+                                <Lock className="h-3.5 w-3.5" />
+                                Escrow Held by Admin — Click when finished:
+                              </span>
+                              <button
+                                type="button"
+                                disabled={isSuspended || busyId === jp.id}
+                                onClick={async () => {
+                                  setBusyId(jp.id);
+                                  await onWorkerMarkJobDone?.(jp);
+                                  setBusyId(null);
+                                }}
+                                className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-700 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-800 disabled:opacity-50 cursor-pointer"
+                              >
+                                <CheckCircle2 className="h-4 w-4" />
+                                {busyId === jp.id ? 'Submitting...' : 'Job Done'}
+                              </button>
+                            </div>
+                          )}
+
+                          {jp?.status === 'worker_marked_done' && (
+                            <span className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-900">
+                              <Clock className="h-3.5 w-3.5" />
+                              Job Marked Done — Waiting for Employer Confirmation
+                            </span>
+                          )}
+
+                          {jp?.status === 'employer_confirmed' && (
+                            <div className="flex flex-wrap items-center gap-2.5">
+                              <span className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-900">
+                                <CheckCircle2 className="h-3.5 w-3.5" />
+                                Confirmed! Admin Sending {formatUgx(jp.worker_amount)}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => onOpenReceipt(booking)}
+                                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
+                              >
+                                <FileText className="h-3.5 w-3.5" />
+                                Receipt
+                              </button>
+                            </div>
+                          )}
+
+                          {isPaid && (
                             <div className="flex items-center gap-3">
                               <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-emerald-800">
                                 <CheckCircle2 className="h-4 w-4" />

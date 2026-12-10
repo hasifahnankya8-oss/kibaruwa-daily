@@ -359,6 +359,83 @@ service cloud.firestore {
         data.createdAt is timestamp;
     }
 
+    function isValidMobileMoneyTransaction(data) {
+      return data.keys().hasAll([
+          'id', 'user_id', 'plan', 'amount', 'payment_method',
+          'payer_phone', 'momo_transaction_id', 'screenshot_url', 'status', 'created_at'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'user_id', 'user_name', 'user_role', 'plan', 'amount',
+          'payment_method', 'payer_phone', 'momo_transaction_id',
+          'screenshot_url', 'status', 'rejection_reason',
+          'reviewed_by', 'reviewed_at', 'created_at'
+        ]) &&
+        data.id is string && data.id.size() >= 1 && data.id.size() <= 128 &&
+        data.user_id is string && data.user_id.size() >= 1 && data.user_id.size() <= 128 &&
+        (!('user_name' in data) || (data.user_name is string && data.user_name.size() >= 2 && data.user_name.size() <= 100)) &&
+        (!('user_role' in data) || data.user_role in ['employee', 'employer']) &&
+        data.plan is string && data.plan.size() >= 3 && data.plan.size() <= 100 &&
+        data.amount is number && data.amount >= 5000 && data.amount <= 500000 &&
+        data.payment_method in ['MTN', 'Airtel'] &&
+        data.payer_phone is string && data.payer_phone.size() >= 9 && data.payer_phone.size() <= 20 &&
+        data.momo_transaction_id is string && data.momo_transaction_id.size() >= 4 && data.momo_transaction_id.size() <= 80 &&
+        data.screenshot_url is string && data.screenshot_url.size() >= 10 && data.screenshot_url.size() <= 400000 &&
+        data.screenshot_url.matches('^(data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+|https://.+)$') &&
+        data.status in ['pending', 'approved', 'rejected'] &&
+        (!('rejection_reason' in data) || (data.rejection_reason is string && data.rejection_reason.size() <= 200)) &&
+        (!('reviewed_by' in data) || (data.reviewed_by is string && data.reviewed_by.size() <= 128)) &&
+        (!('reviewed_at' in data) || data.reviewed_at is timestamp) &&
+        data.created_at is timestamp;
+    }
+
+    function isValidJobPayment(data) {
+      return data.keys().hasAll([
+          'id', 'job_id', 'booking_id', 'employer_id', 'worker_id',
+          'total_amount', 'commission_percent', 'commission_amount', 'worker_amount',
+          'payment_method', 'payer_phone', 'employer_momo_id', 'screenshot_url',
+          'worker_payout_status', 'status', 'created_at'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'job_id', 'booking_id', 'job_title',
+          'employer_id', 'employer_name', 'employer_phone',
+          'worker_id', 'worker_name', 'worker_phone',
+          'total_amount', 'commission_percent', 'commission_amount', 'worker_amount',
+          'payment_method', 'payer_phone', 'employer_momo_id', 'screenshot_url',
+          'worker_payout_status', 'status', 'rejection_reason', 'payout_momo_ref',
+          'reviewed_by', 'approved_at', 'worker_done_at', 'employer_confirmed_at',
+          'paid_to_worker_at', 'created_at'
+        ]) &&
+        data.id is string && data.id.size() >= 1 && data.id.size() <= 128 &&
+        data.job_id is string && data.job_id.size() >= 1 && data.job_id.size() <= 128 &&
+        data.booking_id is string && data.booking_id.size() >= 1 && data.booking_id.size() <= 128 &&
+        (!('job_title' in data) || (data.job_title is string && data.job_title.size() >= 2 && data.job_title.size() <= 120)) &&
+        data.employer_id is string && data.employer_id.size() >= 1 && data.employer_id.size() <= 128 &&
+        (!('employer_name' in data) || (data.employer_name is string && data.employer_name.size() >= 2 && data.employer_name.size() <= 120)) &&
+        (!('employer_phone' in data) || (data.employer_phone is string && data.employer_phone.size() >= 9 && data.employer_phone.size() <= 20)) &&
+        data.worker_id is string && data.worker_id.size() >= 1 && data.worker_id.size() <= 128 &&
+        (!('worker_name' in data) || (data.worker_name is string && data.worker_name.size() >= 2 && data.worker_name.size() <= 100)) &&
+        (!('worker_phone' in data) || (data.worker_phone is string && data.worker_phone.size() >= 9 && data.worker_phone.size() <= 20)) &&
+        data.total_amount is number && data.total_amount >= 10000 && data.total_amount <= 1500000 &&
+        data.commission_percent is number && data.commission_percent >= 0 && data.commission_percent <= 50 &&
+        data.commission_amount is number && data.commission_amount >= 0 && data.commission_amount <= 750000 &&
+        data.worker_amount is number && data.worker_amount >= 0 && data.worker_amount <= 1500000 &&
+        data.payment_method in ['MTN', 'Airtel'] &&
+        data.payer_phone is string && data.payer_phone.size() >= 9 && data.payer_phone.size() <= 20 &&
+        data.employer_momo_id is string && data.employer_momo_id.size() >= 4 && data.employer_momo_id.size() <= 80 &&
+        data.screenshot_url is string && data.screenshot_url.size() >= 10 && data.screenshot_url.size() <= 400000 &&
+        data.screenshot_url.matches('^(data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+|https://.+)$') &&
+        data.worker_payout_status in ['not_ready', 'awaiting_job_done', 'awaiting_employer_confirm', 'ready_for_payout', 'paid_to_worker'] &&
+        data.status in ['pending_admin_approval', 'payment_held', 'worker_marked_done', 'employer_confirmed', 'paid_to_worker', 'rejected'] &&
+        (!('rejection_reason' in data) || (data.rejection_reason is string && data.rejection_reason.size() <= 200)) &&
+        (!('payout_momo_ref' in data) || (data.payout_momo_ref is string && data.payout_momo_ref.size() <= 80)) &&
+        (!('reviewed_by' in data) || (data.reviewed_by is string && data.reviewed_by.size() <= 128)) &&
+        (!('approved_at' in data) || data.approved_at is timestamp) &&
+        (!('worker_done_at' in data) || data.worker_done_at is timestamp) &&
+        (!('employer_confirmed_at' in data) || data.employer_confirmed_at is timestamp) &&
+        (!('paid_to_worker_at' in data) || data.paid_to_worker_at is timestamp) &&
+        data.created_at is timestamp;
+    }
+
     function isValidAdminNotification(data) {
       return data.keys().hasAll([
           'type', 'title', 'message', 'bookingId', 'actorUid',
@@ -368,7 +445,10 @@ service cloud.firestore {
           'type', 'title', 'message', 'bookingId', 'actorUid',
           'amountUgx', 'commissionUgx', 'isRead', 'createdAt'
         ]) &&
-        data.type in ['worker_hired', 'worker_paid_commission', 'premium_upgrade', 'review_posted'] &&
+        data.type in [
+          'worker_hired', 'worker_paid_commission', 'premium_upgrade',
+          'review_posted', 'escrow_payment_submitted', 'escrow_job_done', 'escrow_confirmed'
+        ] &&
         data.title is string && data.title.size() >= 3 && data.title.size() <= 120 &&
         data.message is string && data.message.size() >= 5 && data.message.size() <= 350 &&
         data.bookingId is string && data.bookingId.size() <= 128 &&
@@ -443,19 +523,15 @@ service cloud.firestore {
           incoming().email == existing().email &&
           incoming().role == existing().role &&
           incoming().role in ['employee', 'employer'] &&
+          incoming().isPremium == existing().isPremium &&
           (!('status' in existing()) || existing().status == 'active') &&
           (!('status' in incoming()) || !('status' in existing()) || incoming().status == existing().status) &&
           incoming().createdAt == existing().createdAt &&
           incoming().updatedAt == request.time &&
-          (
-            (incoming().diff(existing()).affectedKeys().hasOnly([
-              'fullName', 'phoneNumber', 'location', 'sex',
-              'companyName', 'businessBio', 'primaryTrade', 'skillsLine', 'expectedDailyUgx', 'updatedAt'
-            ])) ||
-            (incoming().diff(existing()).affectedKeys().hasOnly([
-              'isPremium', 'premiumPlan', 'updatedAt'
-            ]) && incoming().isPremium == true)
-          )
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'fullName', 'phoneNumber', 'location', 'sex',
+            'companyName', 'businessBio', 'primaryTrade', 'skillsLine', 'expectedDailyUgx', 'updatedAt'
+          ])
         )
       );
       allow delete: if isValidId(userId) && isAdmin() && userId != request.auth.uid;
@@ -480,15 +556,13 @@ service cloud.firestore {
           incoming().uid == existing().uid &&
           incoming().shiftsCompleted == existing().shiftsCompleted &&
           incoming().onTimeRate == existing().onTimeRate &&
+          incoming().isPremium == existing().isPremium &&
           incoming().createdAt == existing().createdAt &&
           incoming().updatedAt == request.time &&
-          (
-            incoming().diff(existing()).affectedKeys().hasOnly([
-              'fullName', 'location', 'sex', 'primaryTrade', 'skillsLine',
-              'expectedDailyUgx', 'availableStatus', 'bio', 'updatedAt'
-            ]) ||
-            (incoming().diff(existing()).affectedKeys().hasOnly(['isPremium', 'updatedAt']) && incoming().isPremium == true)
-          )
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'fullName', 'location', 'sex', 'primaryTrade', 'skillsLine',
+            'expectedDailyUgx', 'availableStatus', 'bio', 'updatedAt'
+          ])
         )
       );
       allow delete: if isValidId(workerId) && isAdmin();
@@ -509,14 +583,12 @@ service cloud.firestore {
           isOwner(employerId) &&
           isNotSuspended() &&
           incoming().uid == existing().uid &&
+          incoming().isPremium == existing().isPremium &&
           incoming().createdAt == existing().createdAt &&
           incoming().updatedAt == request.time &&
-          (
-            incoming().diff(existing()).affectedKeys().hasOnly([
-              'companyName', 'contactPerson', 'location', 'sex', 'bio', 'updatedAt'
-            ]) ||
-            (incoming().diff(existing()).affectedKeys().hasOnly(['isPremium', 'updatedAt']) && incoming().isPremium == true)
-          )
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'companyName', 'contactPerson', 'location', 'sex', 'bio', 'updatedAt'
+          ])
         )
       );
       allow delete: if isValidId(employerId) && isAdmin();
@@ -674,7 +746,7 @@ service cloud.firestore {
       allow create: if isValidId(commissionId) && isVerifiedUser() &&
         isNotSuspended() &&
         isValidCommissionRecord(incoming()) &&
-        incoming().employerUid == request.auth.uid &&
+        (incoming().employerUid == request.auth.uid || isAdmin()) &&
         incoming().createdAt == request.time &&
         exists(/databases/$(database)/documents/bookings/$(incoming().bookingId));
       allow update, delete: if isValidId(commissionId) && isAdmin();
@@ -687,12 +759,159 @@ service cloud.firestore {
       allow list: if isVerifiedUser() && (
         resource.data.userUid == request.auth.uid || isAdmin()
       );
+      allow create: if false;
+      allow update, delete: if isValidId(txId) && isAdmin();
+    }
+
+    // Mobile Money Premium Upgrade Transactions (pending -> Admin approved/rejected only)
+    match /transactions/{txId} {
+      allow get: if isValidId(txId) && isVerifiedUser() && (
+        existing().user_id == request.auth.uid || isAdmin()
+      );
+      allow list: if isVerifiedUser() && (
+        resource.data.user_id == request.auth.uid || isAdmin()
+      );
       allow create: if isValidId(txId) && isVerifiedUser() &&
         isNotSuspended() &&
-        isValidPremiumTransaction(incoming()) &&
-        incoming().userUid == request.auth.uid &&
-        incoming().createdAt == request.time;
-      allow update, delete: if isValidId(txId) && isAdmin();
+        isValidMobileMoneyTransaction(incoming()) &&
+        incoming().id == txId &&
+        incoming().user_id == request.auth.uid &&
+        incoming().status == 'pending' &&
+        incoming().created_at == request.time &&
+        !('reviewed_at' in incoming()) &&
+        !('reviewed_by' in incoming()) &&
+        !('rejection_reason' in incoming());
+      allow update: if isValidId(txId) && isAdmin() &&
+        isValidMobileMoneyTransaction(incoming()) &&
+        existing().status == 'pending' &&
+        incoming().status in ['approved', 'rejected'] &&
+        incoming().id == existing().id &&
+        incoming().user_id == existing().user_id &&
+        incoming().plan == existing().plan &&
+        incoming().amount == existing().amount &&
+        incoming().payment_method == existing().payment_method &&
+        incoming().payer_phone == existing().payer_phone &&
+        incoming().momo_transaction_id == existing().momo_transaction_id &&
+        incoming().screenshot_url == existing().screenshot_url &&
+        incoming().created_at == existing().created_at &&
+        incoming().reviewed_at == request.time &&
+        incoming().reviewed_by == request.auth.uid &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'reviewed_at', 'reviewed_by', 'rejection_reason']);
+      allow delete: if isValidId(txId) && isAdmin();
+    }
+
+    // Escrow + Commission Job Payments: Employer pays full amount -> Admin holds ("payment_held") ->
+    // Worker marks "Job Done" -> Employer clicks "Confirm Job Done" (calculates 10% commission / 90% worker pay) ->
+    // Admin sends worker Mobile Money and marks "paid_to_worker"
+    match /job_payments/{paymentId} {
+      allow get: if isValidId(paymentId) && isVerifiedUser() && (
+        existing().employer_id == request.auth.uid ||
+        existing().worker_id == request.auth.uid ||
+        isAdmin()
+      );
+      allow list: if isVerifiedUser() && (
+        resource.data.employer_id == request.auth.uid ||
+        resource.data.worker_id == request.auth.uid ||
+        isAdmin()
+      );
+      allow create: if isValidId(paymentId) && isVerifiedUser() &&
+        isNotSuspended() &&
+        (isEmployerUser() || isAdmin()) &&
+        isValidJobPayment(incoming()) &&
+        incoming().id == paymentId &&
+        incoming().employer_id == request.auth.uid &&
+        incoming().status == 'pending_admin_approval' &&
+        incoming().worker_payout_status == 'not_ready' &&
+        incoming().commission_amount == 0 &&
+        incoming().worker_amount == 0 &&
+        incoming().created_at == request.time &&
+        !('approved_at' in incoming()) &&
+        !('worker_done_at' in incoming()) &&
+        !('employer_confirmed_at' in incoming()) &&
+        !('paid_to_worker_at' in incoming()) &&
+        !('reviewed_by' in incoming()) &&
+        !('rejection_reason' in incoming()) &&
+        !('payout_momo_ref' in incoming()) &&
+        exists(/databases/$(database)/documents/bookings/$(incoming().booking_id)) &&
+        get(/databases/$(database)/documents/bookings/$(incoming().booking_id)).data.employerUid == request.auth.uid &&
+        get(/databases/$(database)/documents/bookings/$(incoming().booking_id)).data.employeeUid == incoming().worker_id &&
+        get(/databases/$(database)/documents/bookings/$(incoming().booking_id)).data.shiftId == incoming().job_id &&
+        get(/databases/$(database)/documents/bookings/$(incoming().booking_id)).data.totalEmployerPayUgx == incoming().total_amount;
+      allow update: if isValidId(paymentId) && isVerifiedUser() && isValidJobPayment(incoming()) &&
+        existing().status != 'paid_to_worker' &&
+        existing().status != 'rejected' &&
+        incoming().id == existing().id &&
+        incoming().job_id == existing().job_id &&
+        incoming().booking_id == existing().booking_id &&
+        incoming().employer_id == existing().employer_id &&
+        incoming().worker_id == existing().worker_id &&
+        incoming().total_amount == existing().total_amount &&
+        incoming().commission_percent == existing().commission_percent &&
+        incoming().payment_method == existing().payment_method &&
+        incoming().payer_phone == existing().payer_phone &&
+        incoming().employer_momo_id == existing().employer_momo_id &&
+        incoming().screenshot_url == existing().screenshot_url &&
+        incoming().created_at == existing().created_at &&
+        (
+          (
+            isAdmin() &&
+            existing().status == 'pending_admin_approval' &&
+            incoming().status == 'payment_held' &&
+            incoming().worker_payout_status == 'awaiting_job_done' &&
+            incoming().commission_amount == 0 &&
+            incoming().worker_amount == 0 &&
+            incoming().approved_at == request.time &&
+            incoming().reviewed_by == request.auth.uid &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'worker_payout_status', 'approved_at', 'reviewed_by'])
+          ) ||
+          (
+            isAdmin() &&
+            existing().status == 'pending_admin_approval' &&
+            incoming().status == 'rejected' &&
+            incoming().worker_payout_status == 'not_ready' &&
+            incoming().commission_amount == 0 &&
+            incoming().worker_amount == 0 &&
+            incoming().reviewed_by == request.auth.uid &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'rejection_reason', 'reviewed_by'])
+          ) ||
+          (
+            isNotSuspended() &&
+            existing().worker_id == request.auth.uid &&
+            existing().status == 'payment_held' &&
+            incoming().status == 'worker_marked_done' &&
+            incoming().worker_payout_status == 'awaiting_employer_confirm' &&
+            incoming().commission_amount == 0 &&
+            incoming().worker_amount == 0 &&
+            incoming().worker_done_at == request.time &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'worker_payout_status', 'worker_done_at'])
+          ) ||
+          (
+            isNotSuspended() &&
+            existing().employer_id == request.auth.uid &&
+            existing().status == 'worker_marked_done' &&
+            incoming().status == 'employer_confirmed' &&
+            incoming().worker_payout_status == 'ready_for_payout' &&
+            incoming().commission_amount >= 0 &&
+            incoming().worker_amount > 0 &&
+            incoming().commission_amount + incoming().worker_amount == existing().total_amount &&
+            incoming().commission_amount >= (existing().total_amount * existing().commission_percent / 100) - 1 &&
+            incoming().commission_amount <= (existing().total_amount * existing().commission_percent / 100) + 1 &&
+            incoming().employer_confirmed_at == request.time &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'worker_payout_status', 'commission_amount', 'worker_amount', 'employer_confirmed_at'])
+          ) ||
+          (
+            isAdmin() &&
+            existing().status == 'employer_confirmed' &&
+            incoming().status == 'paid_to_worker' &&
+            incoming().worker_payout_status == 'paid_to_worker' &&
+            incoming().commission_amount == existing().commission_amount &&
+            incoming().worker_amount == existing().worker_amount &&
+            incoming().paid_to_worker_at == request.time &&
+            incoming().reviewed_by == request.auth.uid &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'worker_payout_status', 'payout_momo_ref', 'paid_to_worker_at', 'reviewed_by'])
+          )
+        );
+      allow delete: if isValidId(paymentId) && isAdmin();
     }
 
     match /adminNotifications/{notifId} {

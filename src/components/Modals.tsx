@@ -3,6 +3,7 @@ import { FormEvent, useEffect, useState } from 'react';
 import {
   BookingRecord,
   DailyShift,
+  JobPayment,
   SexOption,
   ShiftApplicationRecord,
   UserProfile,
@@ -1010,6 +1011,7 @@ export function HireConfirmModal({
 
 interface PaymentReceiptModalProps {
   booking: BookingRecord | null;
+  jobPayment?: JobPayment | null;
   viewerRole: 'employer' | 'employee' | 'admin';
   defaultCommissionPercent: number;
   onClose: () => void;
@@ -1017,6 +1019,7 @@ interface PaymentReceiptModalProps {
 
 export function PaymentReceiptModal({
   booking,
+  jobPayment,
   viewerRole,
   defaultCommissionPercent,
   onClose,
@@ -1033,12 +1036,20 @@ export function PaymentReceiptModal({
 
   if (!booking) return null;
 
+  const totalPaid = jobPayment?.total_amount ?? booking.totalEmployerPayUgx;
   const rate =
+    jobPayment?.commission_percent ??
     booking.commissionPercent ??
-    (booking.totalEmployerPayUgx > 0
-      ? Math.round((booking.commissionUgx / booking.totalEmployerPayUgx) * 100)
-      : defaultCommissionPercent);
-  const workerPay = booking.workerPayUgx ?? Math.max(0, booking.totalEmployerPayUgx - booking.commissionUgx);
+    (totalPaid > 0 ? Math.round((booking.commissionUgx / totalPaid) * 100) : defaultCommissionPercent);
+  const commissionPaid =
+    jobPayment && jobPayment.commission_amount > 0
+      ? jobPayment.commission_amount
+      : booking.commissionUgx;
+  const workerReceived =
+    jobPayment && jobPayment.worker_amount > 0
+      ? jobPayment.worker_amount
+      : booking.workerPayUgx ?? Math.max(0, totalPaid - commissionPaid);
+  const workerSharePct = Math.max(0, 100 - rate);
   const isEmployee = viewerRole === 'employee';
 
   return (
@@ -1046,11 +1057,11 @@ export function PaymentReceiptModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="receipt-modal-title"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 overflow-y-auto"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-lg rounded-xl border border-slate-200 bg-white p-6 shadow-xl"
+        className="my-auto w-full max-w-lg rounded-xl border border-slate-200 bg-white p-6 shadow-xl"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-4 border-b border-slate-200 pb-4">
@@ -1060,13 +1071,13 @@ export function PaymentReceiptModal({
             </div>
             <div>
               <p className="text-xs font-medium text-emerald-800">
-                KIBARUWA DAILY · PAYMENT RECEIPT
+                KIBARUWA DAILY · ESCROW & PAYMENT RECEIPT
               </p>
               <h3 id="receipt-modal-title" className="font-display mt-0.5 text-lg font-bold text-slate-900">
                 {booking.shiftTitle}
               </h3>
               <p className="font-mono-tabular mt-0.5 text-xs text-slate-500">
-                Ref: {booking.id}
+                Ref: {jobPayment?.id ?? booking.id}
               </p>
             </div>
           </div>
@@ -1085,8 +1096,8 @@ export function PaymentReceiptModal({
             <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-700" />
             <span>
               {isEmployee
-                ? `Admin Commission: ${rate}% of this shift's pay was deducted as Kibaruwa Admin commission.`
-                : `Admin Commission: On this hire, Kibaruwa Admin received ${rate}% commission included in the total paid.`}
+                ? `Admin Commission: ${rate}% of this job's pay was deducted as Kibaruwa Commission (${workerSharePct}% sent to you).`
+                : `Admin Commission: On this hire, Kibaruwa Commission (${rate}%) was settled from your escrow payment.`}
             </span>
           </div>
 
@@ -1096,7 +1107,7 @@ export function PaymentReceiptModal({
               <dd className="mt-0.5 font-semibold text-slate-900">{booking.employerName}</dd>
             </div>
             <div>
-              <dt className="text-slate-500">Employee</dt>
+              <dt className="text-slate-500">Worker</dt>
               <dd className="mt-0.5 font-semibold text-slate-900">{booking.employeeName}</dd>
             </div>
             <div>
@@ -1105,53 +1116,52 @@ export function PaymentReceiptModal({
             </div>
             <div>
               <dt className="text-slate-500">Settlement Status</dt>
-              <dd className="mt-0.5 font-semibold capitalize text-emerald-800">
-                {booking.status === 'paid' ? 'Paid & Commission Settled' : booking.status}
+              <dd className="mt-0.5 font-semibold text-emerald-800">
+                {jobPayment?.status === 'paid_to_worker' || booking.status === 'paid'
+                  ? 'Paid to Worker (Settled)'
+                  : jobPayment?.status === 'employer_confirmed'
+                  ? 'Employer Confirmed — Ready for Payout'
+                  : booking.status}
               </dd>
             </div>
+            {jobPayment?.employer_momo_id && (
+              <div>
+                <dt className="text-slate-500">Employer MoMo Ref</dt>
+                <dd className="font-mono-tabular mt-0.5 font-semibold text-slate-900 break-all">
+                  {jobPayment.payment_method} · {jobPayment.employer_momo_id}
+                </dd>
+              </div>
+            )}
+            {jobPayment?.payout_momo_ref && (
+              <div>
+                <dt className="text-slate-500">Worker Payout MoMo Ref</dt>
+                <dd className="font-mono-tabular mt-0.5 font-semibold text-emerald-800 break-all">
+                  {jobPayment.payout_momo_ref}
+                </dd>
+              </div>
+            )}
           </dl>
 
           <div className="rounded-xl border border-slate-200 bg-white p-4">
-            <p className="text-xs font-semibold text-slate-700">Commission & Payout Breakdown</p>
-            {isEmployee ? (
-              <dl className="mt-3 space-y-2 text-sm">
-                <div className="flex items-center justify-between text-slate-700">
-                  <dt>Shift Pay</dt>
-                  <dd className="font-mono-tabular font-semibold text-slate-900">
-                    {formatUgx(booking.totalEmployerPayUgx)}
-                  </dd>
-                </div>
-                <div className="flex items-center justify-between text-amber-900">
-                  <dt>Admin Commission ({rate}%)</dt>
-                  <dd className="font-mono-tabular font-semibold">
-                    - {formatUgx(booking.commissionUgx)}
-                  </dd>
-                </div>
-                <div className="flex items-center justify-between border-t border-slate-200 pt-2 text-base font-bold text-emerald-900">
-                  <dt>You Received</dt>
-                  <dd className="font-mono-tabular">{formatUgx(workerPay)}</dd>
-                </div>
-              </dl>
-            ) : (
-              <dl className="mt-3 space-y-2 text-sm">
-                <div className="flex items-center justify-between text-slate-700">
-                  <dt>Worker Pay</dt>
-                  <dd className="font-mono-tabular font-semibold text-slate-900">
-                    {formatUgx(workerPay)}
-                  </dd>
-                </div>
-                <div className="flex items-center justify-between text-slate-700">
-                  <dt>Admin Commission ({rate}%)</dt>
-                  <dd className="font-mono-tabular font-semibold text-emerald-800">
-                    {formatUgx(booking.commissionUgx)}
-                  </dd>
-                </div>
-                <div className="flex items-center justify-between border-t border-slate-200 pt-2 text-base font-bold text-slate-900">
-                  <dt>Total Paid</dt>
-                  <dd className="font-mono-tabular">{formatUgx(booking.totalEmployerPayUgx)}</dd>
-                </div>
-              </dl>
-            )}
+            <p className="text-xs font-semibold text-slate-700">Escrow & Commission Breakdown</p>
+            <dl className="mt-3 space-y-2 text-sm">
+              <div className="flex items-center justify-between text-slate-700">
+                <dt>Total Paid</dt>
+                <dd className="font-mono-tabular font-semibold text-slate-900">
+                  {formatUgx(totalPaid)}
+                </dd>
+              </div>
+              <div className="flex items-center justify-between text-amber-900">
+                <dt>Kibaruwa Commission ({rate}%)</dt>
+                <dd className="font-mono-tabular font-semibold">
+                  {isEmployee ? `- ${formatUgx(commissionPaid)}` : formatUgx(commissionPaid)}
+                </dd>
+              </div>
+              <div className="flex items-center justify-between border-t border-slate-200 pt-2 text-base font-bold text-emerald-900">
+                <dt>Worker Received ({workerSharePct}%)</dt>
+                <dd className="font-mono-tabular">{formatUgx(workerReceived)}</dd>
+              </div>
+            </dl>
           </div>
         </div>
 

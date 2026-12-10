@@ -248,7 +248,7 @@
       "description": "Real-time notification sent to Admin when a worker is hired (OTP verified), paid, upgraded to premium, or reviewed.",
       "type": "object",
       "properties": {
-        "type": { "type": "string", "enum": ["worker_hired", "worker_paid_commission", "premium_upgrade", "review_posted"] },
+        "type": { "type": "string", "enum": ["worker_hired", "worker_paid_commission", "premium_upgrade", "review_posted", "escrow_payment_submitted", "escrow_job_done", "escrow_confirmed"] },
         "title": { "type": "string", "minLength": 3, "maxLength": 120 },
         "message": { "type": "string", "minLength": 5, "maxLength": 350 },
         "bookingId": { "type": "string", "maxLength": 128 },
@@ -270,6 +270,65 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["commissionPercent", "updatedBy", "updatedAt"]
+    },
+    "MobileMoneyTransaction": {
+      "title": "MobileMoneyTransaction",
+      "description": "Mobile Money (MTN MoMo / Airtel Money) payment submission for Premium Upgrade awaiting manual Admin verification.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "user_id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "user_name": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "user_role": { "type": "string", "enum": ["employee", "employer"] },
+        "plan": { "type": "string", "minLength": 3, "maxLength": 100 },
+        "amount": { "type": "number" },
+        "payment_method": { "type": "string", "enum": ["MTN", "Airtel"] },
+        "payer_phone": { "type": "string", "minLength": 9, "maxLength": 20 },
+        "momo_transaction_id": { "type": "string", "minLength": 4, "maxLength": 80 },
+        "screenshot_url": { "type": "string", "minLength": 10, "maxLength": 400000 },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected"] },
+        "rejection_reason": { "type": "string", "maxLength": 200 },
+        "reviewed_by": { "type": "string", "maxLength": 128 },
+        "reviewed_at": { "type": "string", "format": "date-time" },
+        "created_at": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "user_id", "plan", "amount", "payment_method", "payer_phone", "momo_transaction_id", "screenshot_url", "status", "created_at"]
+    },
+    "JobPayment": {
+      "title": "JobPayment",
+      "description": "Escrow + Commission record for every hire: Employer pays full amount to Kibaruwa Mobile Money, Admin holds payment, Worker marks Job Done, Employer confirms Job Done (calculating 10% commission / 90% worker payout), and Admin sends payout to worker.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "job_id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "booking_id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "job_title": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "employer_id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "employer_name": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "employer_phone": { "type": "string", "minLength": 9, "maxLength": 20 },
+        "worker_id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "worker_name": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "worker_phone": { "type": "string", "minLength": 9, "maxLength": 20 },
+        "total_amount": { "type": "number" },
+        "commission_percent": { "type": "number" },
+        "commission_amount": { "type": "number" },
+        "worker_amount": { "type": "number" },
+        "payment_method": { "type": "string", "enum": ["MTN", "Airtel"] },
+        "payer_phone": { "type": "string", "minLength": 9, "maxLength": 20 },
+        "employer_momo_id": { "type": "string", "minLength": 4, "maxLength": 80 },
+        "screenshot_url": { "type": "string", "minLength": 10, "maxLength": 400000 },
+        "worker_payout_status": { "type": "string", "enum": ["not_ready", "awaiting_job_done", "awaiting_employer_confirm", "ready_for_payout", "paid_to_worker"] },
+        "status": { "type": "string", "enum": ["pending_admin_approval", "payment_held", "worker_marked_done", "employer_confirmed", "paid_to_worker", "rejected"] },
+        "rejection_reason": { "type": "string", "maxLength": 200 },
+        "payout_momo_ref": { "type": "string", "maxLength": 80 },
+        "reviewed_by": { "type": "string", "maxLength": 128 },
+        "approved_at": { "type": "string", "format": "date-time" },
+        "worker_done_at": { "type": "string", "format": "date-time" },
+        "employer_confirmed_at": { "type": "string", "format": "date-time" },
+        "paid_to_worker_at": { "type": "string", "format": "date-time" },
+        "created_at": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "job_id", "booking_id", "employer_id", "worker_id", "total_amount", "commission_percent", "commission_amount", "worker_amount", "payment_method", "payer_phone", "employer_momo_id", "screenshot_url", "worker_payout_status", "status", "created_at"]
     }
   },
   "firestore": {
@@ -311,11 +370,19 @@
     },
     "/premiumTransactions/{txId}": {
       "schema": { "$ref": "#/entities/PremiumTransaction" },
-      "description": "UGX 5,000 premium upgrade receipts for employees and employers."
+      "description": "Legacy premium upgrade receipts."
+    },
+    "/transactions/{txId}": {
+      "schema": { "$ref": "#/entities/MobileMoneyTransaction" },
+      "description": "Mobile Money (MTN MoMo / Airtel Money) payment proofs submitted by users and approved or rejected by Admin."
+    },
+    "/job_payments/{paymentId}": {
+      "schema": { "$ref": "#/entities/JobPayment" },
+      "description": "Escrow and commission payment records tracking employer Mobile Money payment, Admin hold, worker Job Done, employer confirmation, and Admin worker payout."
     },
     "/adminNotifications/{notifId}": {
       "schema": { "$ref": "#/entities/AdminNotification" },
-      "description": "Admin alert feed for hires, payouts, commissions, premium upgrades, and reviews."
+      "description": "Admin alert feed for hires, payouts, commissions, premium upgrades, escrow submissions, and reviews."
     },
     "/platformSettings/{settingId}": {
       "schema": { "$ref": "#/entities/PlatformSettings" },
