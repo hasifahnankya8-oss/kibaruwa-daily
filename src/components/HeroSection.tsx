@@ -73,14 +73,14 @@ export function HeroSection({
                   <div
                     role="tablist"
                     aria-label="Select your role"
-                    className="mt-2 inline-flex rounded-lg border border-slate-200 bg-slate-100 p-1"
+                    className="mt-2 grid w-full grid-cols-2 rounded-lg border border-slate-200 bg-slate-100 p-1 sm:inline-flex sm:w-auto"
                   >
                     <button
                       type="button"
                       role="tab"
                       aria-selected={isYouthView}
                       onClick={() => onSelectMode('youth')}
-                      className={`rounded-md px-4 py-2 text-sm font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                      className={`rounded-md px-2.5 py-2 text-xs font-semibold transition-colors cursor-pointer sm:px-4 sm:text-sm ${
                         isYouthView
                           ? 'bg-white text-slate-900 shadow-sm'
                           : 'text-slate-600 hover:text-slate-900'
@@ -93,7 +93,7 @@ export function HeroSection({
                       role="tab"
                       aria-selected={!isYouthView}
                       onClick={() => onSelectMode('employer')}
-                      className={`rounded-md px-4 py-2 text-sm font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                      className={`rounded-md px-2.5 py-2 text-xs font-semibold transition-colors cursor-pointer sm:px-4 sm:text-sm ${
                         !isYouthView
                           ? 'bg-white text-slate-900 shadow-sm'
                           : 'text-slate-600 hover:text-slate-900'

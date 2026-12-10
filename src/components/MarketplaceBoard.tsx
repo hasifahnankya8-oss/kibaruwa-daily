@@ -256,7 +256,7 @@ export function MarketplaceBoard({
               return (
                 <article
                   key={shift.id}
-                  className="flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-6 transition-colors hover:border-slate-300"
+                  className="flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-4 transition-colors hover:border-slate-300 sm:p-6"
                 >
                   <div>
                     <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
@@ -313,7 +313,7 @@ export function MarketplaceBoard({
                     <p className="mt-3 text-xs text-slate-500">{shift.requirements}</p>
                   </div>
 
-                  <div className="mt-6 flex flex-wrap items-center justify-between gap-4 border-t border-slate-100 pt-4">
+                  <div className="mt-5 flex flex-col gap-4 border-t border-slate-100 pt-4 sm:mt-6 sm:flex-row sm:items-center sm:justify-between">
                     <div>
                       <p className="font-mono-tabular text-lg font-medium text-slate-900">
                         {formatUgx(shift.dailyPayUgx)}
@@ -332,11 +332,11 @@ export function MarketplaceBoard({
                       </p>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center sm:shrink-0">
                       <button
                         type="button"
                         onClick={() => onViewShiftDetails(shift)}
-                        className="rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors whitespace-nowrap shrink-0 cursor-pointer sm:text-sm"
+                        className="rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-center text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer sm:px-3.5 sm:text-sm"
                       >
                         Shift Details
                       </button>
@@ -345,7 +345,7 @@ export function MarketplaceBoard({
                         type="button"
                         disabled={isApplied || remainingSlots === 0}
                         onClick={() => onApplyShift(shift)}
-                        className={`rounded-lg px-4 py-2.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer sm:text-sm ${
+                        className={`rounded-lg px-3 py-2.5 text-center text-xs font-semibold transition-colors cursor-pointer sm:px-4 sm:text-sm ${
                           isApplied
                             ? 'border border-emerald-200 bg-emerald-50 text-emerald-800 cursor-default'
                             : remainingSlots === 0

@@ -309,15 +309,15 @@ export function MemberPortal({
   return (
     <div className="min-h-screen bg-[#F8F9FA] text-[#111827]">
       <header className="sticky top-0 z-40 border-b border-slate-200 bg-white">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center gap-3">
-            <span className="font-display text-lg font-bold tracking-tight text-slate-900 whitespace-nowrap">
+        <div className="mx-auto flex min-h-16 max-w-6xl flex-wrap items-center justify-between gap-2 px-4 py-2.5 sm:flex-nowrap sm:gap-4 sm:px-6 lg:px-8">
+          <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+            <span className="font-display text-base font-bold tracking-tight text-slate-900 whitespace-nowrap sm:text-lg">
               KIBARUWA DAILY
             </span>
-            <span aria-hidden="true" className="text-slate-300">
+            <span aria-hidden="true" className="hidden text-slate-300 md:inline">
               /
             </span>
-            <span className="text-sm font-semibold text-emerald-800 whitespace-nowrap">
+            <span className="hidden truncate text-sm font-semibold text-emerald-800 md:inline">
               {userProfile?.role === 'employer'
                 ? 'Employer Dashboard'
                 : userProfile?.role === 'employee'
@@ -326,24 +326,29 @@ export function MemberPortal({
             </span>
           </div>
 
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-2 shrink-0 sm:gap-2.5">
             <ThemeToggle theme={theme} onToggle={onToggleTheme} />
             <button
               type="button"
               onClick={onExitPortal}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer sm:text-sm"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer sm:px-3.5 sm:py-2 sm:text-sm"
             >
-              <ArrowLeft className="h-4 w-4" />
-              {userProfile?.role === 'employer' ? 'Back to Home' : 'Back to Daily Shifts'}
+              <ArrowLeft className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+              <span className="sm:hidden">
+                {userProfile?.role === 'employer' ? 'Home' : 'Shifts'}
+              </span>
+              <span className="hidden sm:inline">
+                {userProfile?.role === 'employer' ? 'Back to Home' : 'Back to Daily Shifts'}
+              </span>
             </button>
             {firebaseUser && (
               <button
                 type="button"
                 onClick={onSignOut}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer sm:text-sm"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer sm:px-3.5 sm:py-2 sm:text-sm"
               >
-                <LogOut className="h-4 w-4" />
-                Sign Out
+                <LogOut className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+                <span className="hidden sm:inline">Sign Out</span>
               </button>
             )}
           </div>

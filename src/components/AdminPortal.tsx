@@ -448,15 +448,15 @@ export function AdminPortal({
 
       {/* Main Content */}
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 bg-white px-6 py-4">
-          <div>
+        <header className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 py-3.5 sm:px-6 sm:py-4">
+          <div className="min-w-0">
             <p className="text-xs text-slate-500">
               Admin Portal /{' '}
               <span className="font-medium text-slate-900">
                 {navItems.find((i) => i.id === section)?.label}
               </span>
             </p>
-            <h1 className="font-display text-xl font-bold text-slate-900">
+            <h1 className="font-display truncate text-lg font-bold text-slate-900 sm:text-xl">
               {section === 'dashboard' && 'Admin Dashboard'}
               {section === 'users' && 'Manage Users'}
               {section === 'shifts' && 'Manage Shifts'}
@@ -465,7 +465,7 @@ export function AdminPortal({
             </h1>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
             <span className="hidden font-mono-tabular text-xs font-semibold text-emerald-800 sm:inline">
               Live Commission: {commissionPercent}%
             </span>
@@ -473,21 +473,24 @@ export function AdminPortal({
             <button
               type="button"
               onClick={onExitAdminPortal}
-              className="rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 whitespace-nowrap shrink-0 cursor-pointer"
+              className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 whitespace-nowrap shrink-0 cursor-pointer sm:px-3.5 sm:py-2"
             >
               Public Site
             </button>
           </div>
         </header>
 
-        {/* Mobile Nav Bar */}
-        <div className="flex gap-2 overflow-x-auto border-b border-slate-200 bg-[#0F1E17] px-4 py-2.5 lg:hidden">
+        {/* Mobile & Tablet Nav Bar (fits cleanly without horizontal scrollbar) */}
+        <nav
+          aria-label="Admin sections"
+          className="grid grid-cols-5 gap-1 border-b border-slate-200 bg-[#0F1E17] px-2 py-2 lg:hidden"
+        >
           {navItems.map((item) => (
             <button
               key={item.id}
               type="button"
               onClick={() => setSection(item.id)}
-              className={`rounded-md px-3 py-1.5 text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer ${
+              className={`rounded-md px-1 py-2 text-center text-[11px] font-semibold transition-colors cursor-pointer sm:px-2 sm:text-xs ${
                 section === item.id
                   ? 'bg-emerald-700 text-white'
                   : 'text-slate-300 hover:bg-emerald-950/80'
@@ -496,9 +499,9 @@ export function AdminPortal({
               {item.label}
             </button>
           ))}
-        </div>
+        </nav>
 
-        <main className="mx-auto w-full max-w-6xl flex-1 space-y-6 p-6">
+        <main className="mx-auto w-full max-w-6xl flex-1 space-y-6 p-4 sm:p-6">
           {feedbackBanner && onDismissFeedback && (
             <div className="flex items-center justify-between gap-4 rounded-xl border border-emerald-200 bg-emerald-50 px-5 py-3 text-sm text-emerald-950">
               <span className="font-medium">{feedbackBanner}</span>
@@ -664,120 +667,235 @@ export function AdminPortal({
                       : 'No users match your search or role filter.'}
                   </p>
                 ) : (
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-left text-sm">
-                      <thead className="border-b border-slate-200 bg-[#F8F9FA] text-xs font-semibold text-slate-600">
-                        <tr>
-                          <th className="px-5 py-3">Name</th>
-                          <th className="px-5 py-3">Email</th>
-                          <th className="px-5 py-3">Role</th>
-                          <th className="px-5 py-3">Date Joined</th>
-                          <th className="px-5 py-3">Status</th>
-                          <th className="px-5 py-3 text-right">Actions</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-slate-100">
-                        {filteredUsers.map((u) => {
-                          const isOwnerAccount =
-                            u.role === 'admin' || u.email === ADMIN_BOOTSTRAP_EMAIL;
-                          const isSuspended = u.status === 'suspended';
-                          return (
-                            <tr key={u.uid} className="hover:bg-slate-50">
-                              <td className="px-5 py-3 font-medium text-slate-900">
-                                {u.fullName}
-                                {u.companyName ? (
-                                  <span className="block text-xs font-normal text-slate-500">
-                                    {u.companyName}
-                                  </span>
-                                ) : null}
-                              </td>
-                              <td className="px-5 py-3 text-slate-600">{u.email}</td>
-                              <td className="px-5 py-3 capitalize text-slate-800">
-                                {isOwnerAccount ? 'Owner Admin' : u.role}
-                              </td>
-                              <td className="font-mono-tabular px-5 py-3 text-xs text-slate-600">
-                                {formatShortDate(u.createdAtMs)}
-                              </td>
-                              <td className="px-5 py-3 text-xs font-semibold">
-                                {isSuspended ? (
-                                  <span className="text-red-700">Suspended</span>
-                                ) : (
-                                  <span className="text-emerald-800">Active</span>
-                                )}
-                              </td>
-                              <td className="px-5 py-3 text-right">
-                                <div className="inline-flex flex-wrap items-center justify-end gap-2">
+                  <>
+                    {/* Mobile & Tablet Card Grid */}
+                    <div className="grid grid-cols-1 gap-3 p-4 md:grid-cols-2 lg:hidden">
+                      {filteredUsers.map((u) => {
+                        const isOwnerAccount =
+                          u.role === 'admin' || u.email === ADMIN_BOOTSTRAP_EMAIL;
+                        const isSuspended = u.status === 'suspended';
+                        return (
+                          <div
+                            key={u.uid}
+                            className="flex flex-col justify-between gap-3 rounded-lg border border-slate-200 bg-[#F8F9FA] p-4"
+                          >
+                            <div className="space-y-1.5">
+                              <div className="flex items-start justify-between gap-2">
+                                <div className="min-w-0">
+                                  <p className="text-sm font-semibold text-slate-900 break-words">
+                                    {u.fullName}
+                                  </p>
+                                  {u.companyName ? (
+                                    <p className="text-xs text-slate-500 break-words">
+                                      {u.companyName}
+                                    </p>
+                                  ) : null}
+                                </div>
+                                <span
+                                  className={`shrink-0 text-xs font-semibold ${
+                                    isSuspended ? 'text-red-700' : 'text-emerald-800'
+                                  }`}
+                                >
+                                  {isSuspended ? 'Suspended' : 'Active'}
+                                </span>
+                              </div>
+                              <p className="text-xs text-slate-600 break-all">{u.email}</p>
+                              <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs text-slate-600">
+                                <span className="capitalize font-medium text-slate-800">
+                                  {isOwnerAccount ? 'Owner Admin' : u.role}
+                                </span>
+                                <span className="font-mono-tabular">
+                                  Joined {formatShortDate(u.createdAtMs)}
+                                </span>
+                              </div>
+                            </div>
+
+                            <div className="flex flex-wrap items-center gap-2 border-t border-slate-200 pt-3">
+                              <button
+                                type="button"
+                                onClick={() => setViewingUser(u)}
+                                className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 cursor-pointer"
+                              >
+                                <Eye className="h-3 w-3" />
+                                View
+                              </button>
+
+                              {!isOwnerAccount && (
+                                <>
                                   <button
                                     type="button"
-                                    onClick={() => setViewingUser(u)}
-                                    className="inline-flex items-center gap-1 rounded-md border border-slate-200 px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-100 whitespace-nowrap cursor-pointer"
+                                    disabled={busyKey === `susp_${u.uid}`}
+                                    onClick={async () => {
+                                      setBusyKey(`susp_${u.uid}`);
+                                      await onToggleSuspendUser(u);
+                                      setBusyKey(null);
+                                    }}
+                                    className={`rounded-md border px-2.5 py-1.5 text-xs font-semibold cursor-pointer ${
+                                      isSuspended
+                                        ? 'border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100'
+                                        : 'border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100'
+                                    }`}
                                   >
-                                    <Eye className="h-3 w-3" />
-                                    View
+                                    {isSuspended ? 'Activate' : 'Suspend'}
                                   </button>
 
-                                  {!isOwnerAccount && (
-                                    <>
+                                  {confirmDeleteUserUid === u.uid ? (
+                                    <div className="inline-flex items-center gap-1.5">
                                       <button
                                         type="button"
-                                        disabled={busyKey === `susp_${u.uid}`}
+                                        disabled={busyKey === `del_${u.uid}`}
                                         onClick={async () => {
-                                          setBusyKey(`susp_${u.uid}`);
-                                          await onToggleSuspendUser(u);
+                                          setBusyKey(`del_${u.uid}`);
+                                          await onDeleteUser(u);
                                           setBusyKey(null);
+                                          setConfirmDeleteUserUid(null);
                                         }}
-                                        className={`rounded-md border px-2.5 py-1 text-xs font-semibold whitespace-nowrap cursor-pointer ${
-                                          isSuspended
-                                            ? 'border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100'
-                                            : 'border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100'
-                                        }`}
+                                        className="rounded-md bg-red-700 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-red-800 cursor-pointer"
                                       >
-                                        {isSuspended ? 'Activate' : 'Suspend'}
+                                        Confirm
                                       </button>
+                                      <button
+                                        type="button"
+                                        onClick={() => setConfirmDeleteUserUid(null)}
+                                        className="rounded-md border border-slate-200 bg-white px-2 py-1.5 text-xs text-slate-600 hover:bg-slate-100 cursor-pointer"
+                                      >
+                                        Cancel
+                                      </button>
+                                    </div>
+                                  ) : (
+                                    <button
+                                      type="button"
+                                      onClick={() => setConfirmDeleteUserUid(u.uid)}
+                                      className="inline-flex items-center gap-1 rounded-md border border-red-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-50 cursor-pointer"
+                                    >
+                                      <Trash2 className="h-3 w-3" />
+                                      Delete User
+                                    </button>
+                                  )}
+                                </>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
 
-                                      {confirmDeleteUserUid === u.uid ? (
-                                        <div className="inline-flex items-center gap-1.5">
-                                          <button
-                                            type="button"
-                                            disabled={busyKey === `del_${u.uid}`}
-                                            onClick={async () => {
-                                              setBusyKey(`del_${u.uid}`);
-                                              await onDeleteUser(u);
-                                              setBusyKey(null);
-                                              setConfirmDeleteUserUid(null);
-                                            }}
-                                            className="rounded-md bg-red-700 px-2.5 py-1 text-xs font-semibold text-white hover:bg-red-800 whitespace-nowrap cursor-pointer"
-                                          >
-                                            Confirm
-                                          </button>
-                                          <button
-                                            type="button"
-                                            onClick={() => setConfirmDeleteUserUid(null)}
-                                            className="rounded-md border border-slate-200 px-2 py-1 text-xs text-slate-600 hover:bg-slate-100 cursor-pointer"
-                                          >
-                                            Cancel
-                                          </button>
-                                        </div>
-                                      ) : (
+                    {/* Desktop Table */}
+                    <div className="hidden lg:block">
+                      <table className="w-full text-left text-sm">
+                        <thead className="border-b border-slate-200 bg-[#F8F9FA] text-xs font-semibold text-slate-600">
+                          <tr>
+                            <th className="px-5 py-3">Name</th>
+                            <th className="px-5 py-3">Email</th>
+                            <th className="px-5 py-3">Role</th>
+                            <th className="px-5 py-3">Date Joined</th>
+                            <th className="px-5 py-3">Status</th>
+                            <th className="px-5 py-3 text-right">Actions</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100">
+                          {filteredUsers.map((u) => {
+                            const isOwnerAccount =
+                              u.role === 'admin' || u.email === ADMIN_BOOTSTRAP_EMAIL;
+                            const isSuspended = u.status === 'suspended';
+                            return (
+                              <tr key={u.uid} className="hover:bg-slate-50">
+                                <td className="px-5 py-3 font-medium text-slate-900">
+                                  {u.fullName}
+                                  {u.companyName ? (
+                                    <span className="block text-xs font-normal text-slate-500">
+                                      {u.companyName}
+                                    </span>
+                                  ) : null}
+                                </td>
+                                <td className="px-5 py-3 text-slate-600 break-all">{u.email}</td>
+                                <td className="px-5 py-3 capitalize text-slate-800">
+                                  {isOwnerAccount ? 'Owner Admin' : u.role}
+                                </td>
+                                <td className="font-mono-tabular px-5 py-3 text-xs text-slate-600">
+                                  {formatShortDate(u.createdAtMs)}
+                                </td>
+                                <td className="px-5 py-3 text-xs font-semibold">
+                                  {isSuspended ? (
+                                    <span className="text-red-700">Suspended</span>
+                                  ) : (
+                                    <span className="text-emerald-800">Active</span>
+                                  )}
+                                </td>
+                                <td className="px-5 py-3 text-right">
+                                  <div className="inline-flex flex-wrap items-center justify-end gap-2">
+                                    <button
+                                      type="button"
+                                      onClick={() => setViewingUser(u)}
+                                      className="inline-flex items-center gap-1 rounded-md border border-slate-200 px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-100 whitespace-nowrap cursor-pointer"
+                                    >
+                                      <Eye className="h-3 w-3" />
+                                      View
+                                    </button>
+
+                                    {!isOwnerAccount && (
+                                      <>
                                         <button
                                           type="button"
-                                          onClick={() => setConfirmDeleteUserUid(u.uid)}
-                                          className="inline-flex items-center gap-1 rounded-md border border-red-200 px-2.5 py-1 text-xs font-semibold text-red-700 hover:bg-red-50 whitespace-nowrap cursor-pointer"
+                                          disabled={busyKey === `susp_${u.uid}`}
+                                          onClick={async () => {
+                                            setBusyKey(`susp_${u.uid}`);
+                                            await onToggleSuspendUser(u);
+                                            setBusyKey(null);
+                                          }}
+                                          className={`rounded-md border px-2.5 py-1 text-xs font-semibold whitespace-nowrap cursor-pointer ${
+                                            isSuspended
+                                              ? 'border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100'
+                                              : 'border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100'
+                                          }`}
                                         >
-                                          <Trash2 className="h-3 w-3" />
-                                          Delete User
+                                          {isSuspended ? 'Activate' : 'Suspend'}
                                         </button>
-                                      )}
-                                    </>
-                                  )}
-                                </div>
-                              </td>
-                            </tr>
-                          );
-                        })}
-                      </tbody>
-                    </table>
-                  </div>
+
+                                        {confirmDeleteUserUid === u.uid ? (
+                                          <div className="inline-flex items-center gap-1.5">
+                                            <button
+                                              type="button"
+                                              disabled={busyKey === `del_${u.uid}`}
+                                              onClick={async () => {
+                                                setBusyKey(`del_${u.uid}`);
+                                                await onDeleteUser(u);
+                                                setBusyKey(null);
+                                                setConfirmDeleteUserUid(null);
+                                              }}
+                                              className="rounded-md bg-red-700 px-2.5 py-1 text-xs font-semibold text-white hover:bg-red-800 whitespace-nowrap cursor-pointer"
+                                            >
+                                              Confirm
+                                            </button>
+                                            <button
+                                              type="button"
+                                              onClick={() => setConfirmDeleteUserUid(null)}
+                                              className="rounded-md border border-slate-200 px-2 py-1 text-xs text-slate-600 hover:bg-slate-100 cursor-pointer"
+                                            >
+                                              Cancel
+                                            </button>
+                                          </div>
+                                        ) : (
+                                          <button
+                                            type="button"
+                                            onClick={() => setConfirmDeleteUserUid(u.uid)}
+                                            className="inline-flex items-center gap-1 rounded-md border border-red-200 px-2.5 py-1 text-xs font-semibold text-red-700 hover:bg-red-50 whitespace-nowrap cursor-pointer"
+                                          >
+                                            <Trash2 className="h-3 w-3" />
+                                            Delete User
+                                          </button>
+                                        )}
+                                      </>
+                                    )}
+                                  </div>
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                  </>
                 )}
               </div>
             </div>
@@ -797,95 +915,183 @@ export function AdminPortal({
                   No shifts have been posted by employers yet.
                 </p>
               ) : (
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left text-sm">
-                    <thead className="border-b border-slate-200 bg-[#F8F9FA] text-xs font-semibold text-slate-600">
-                      <tr>
-                        <th className="px-5 py-3">Shift Title</th>
-                        <th className="px-5 py-3">Employer Name</th>
-                        <th className="px-5 py-3">Location</th>
-                        <th className="px-5 py-3 text-right">Pay</th>
-                        <th className="px-5 py-3">Status</th>
-                        <th className="px-5 py-3">Date</th>
-                        <th className="px-5 py-3 text-right">Actions</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100">
-                      {shifts.map((s) => {
-                        const statusLabel = getShiftStatusLabel(s);
-                        const applicantCount = applications.filter((a) => a.shiftId === s.id).length;
-                        return (
-                          <tr key={s.id} className="hover:bg-slate-50">
-                            <td className="px-5 py-3 font-medium text-slate-900">{s.title}</td>
-                            <td className="px-5 py-3 text-slate-700">{s.employer}</td>
-                            <td className="px-5 py-3 text-slate-600">{s.location}</td>
-                            <td className="font-mono-tabular px-5 py-3 text-right font-medium text-slate-900">
-                              {formatUgx(s.dailyPayUgx)}
-                            </td>
-                            <td className="px-5 py-3 text-xs font-semibold">
+                <>
+                  {/* Mobile & Tablet Card Grid */}
+                  <div className="grid grid-cols-1 gap-3 p-4 md:grid-cols-2 lg:hidden">
+                    {shifts.map((s) => {
+                      const statusLabel = getShiftStatusLabel(s);
+                      const applicantCount = applications.filter((a) => a.shiftId === s.id).length;
+                      return (
+                        <div
+                          key={s.id}
+                          className="flex flex-col justify-between gap-3 rounded-lg border border-slate-200 bg-[#F8F9FA] p-4"
+                        >
+                          <div className="space-y-1.5">
+                            <div className="flex items-start justify-between gap-2">
+                              <p className="text-sm font-semibold text-slate-900 break-words">
+                                {s.title}
+                              </p>
                               <span
-                                className={
+                                className={`shrink-0 text-xs font-semibold ${
                                   statusLabel === 'Open'
                                     ? 'text-emerald-800'
                                     : statusLabel === 'Filled'
                                     ? 'text-amber-700'
                                     : 'text-slate-600'
-                                }
+                                }`}
                               >
                                 {statusLabel}
                               </span>
-                            </td>
-                            <td className="font-mono-tabular px-5 py-3 text-xs text-slate-600">
-                              {formatShortDate(s.createdAtMs, s.shiftDate)}
-                            </td>
-                            <td className="px-5 py-3 text-right">
-                              <div className="inline-flex items-center justify-end gap-2">
+                            </div>
+                            <p className="text-xs text-slate-700">
+                              {s.employer} · {s.location}
+                            </p>
+                            <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs">
+                              <span className="font-mono-tabular font-semibold text-slate-900">
+                                {formatUgx(s.dailyPayUgx)}
+                              </span>
+                              <span className="font-mono-tabular text-slate-600">
+                                {formatShortDate(s.createdAtMs, s.shiftDate)}
+                              </span>
+                            </div>
+                          </div>
+
+                          <div className="flex flex-wrap items-center gap-2 border-t border-slate-200 pt-3">
+                            <button
+                              type="button"
+                              onClick={() => setViewingShiftForApplicants(s)}
+                              className="rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 cursor-pointer"
+                            >
+                              View Applicants ({applicantCount})
+                            </button>
+
+                            {confirmDeleteShiftId === s.id ? (
+                              <div className="inline-flex items-center gap-1.5">
                                 <button
                                   type="button"
-                                  onClick={() => setViewingShiftForApplicants(s)}
-                                  className="rounded-md border border-slate-200 px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-100 whitespace-nowrap cursor-pointer"
+                                  onClick={async () => {
+                                    await onDeleteShift(s.id);
+                                    setConfirmDeleteShiftId(null);
+                                  }}
+                                  className="rounded-md bg-red-700 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-red-800 cursor-pointer"
                                 >
-                                  View Applicants ({applicantCount})
+                                  Confirm
                                 </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setConfirmDeleteShiftId(null)}
+                                  className="rounded-md border border-slate-200 bg-white px-2 py-1.5 text-xs text-slate-600 hover:bg-slate-100 cursor-pointer"
+                                >
+                                  Cancel
+                                </button>
+                              </div>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => setConfirmDeleteShiftId(s.id)}
+                                className="inline-flex items-center gap-1 rounded-md border border-red-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-50 cursor-pointer"
+                              >
+                                <Trash2 className="h-3 w-3" />
+                                Delete Shift
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
 
-                                {confirmDeleteShiftId === s.id ? (
-                                  <div className="inline-flex items-center gap-1.5">
-                                    <button
-                                      type="button"
-                                      onClick={async () => {
-                                        await onDeleteShift(s.id);
-                                        setConfirmDeleteShiftId(null);
-                                      }}
-                                      className="rounded-md bg-red-700 px-2.5 py-1 text-xs font-semibold text-white hover:bg-red-800 whitespace-nowrap cursor-pointer"
-                                    >
-                                      Confirm
-                                    </button>
-                                    <button
-                                      type="button"
-                                      onClick={() => setConfirmDeleteShiftId(null)}
-                                      className="rounded-md border border-slate-200 px-2 py-1 text-xs text-slate-600 hover:bg-slate-100 cursor-pointer"
-                                    >
-                                      Cancel
-                                    </button>
-                                  </div>
-                                ) : (
+                  {/* Desktop Table */}
+                  <div className="hidden lg:block">
+                    <table className="w-full text-left text-sm">
+                      <thead className="border-b border-slate-200 bg-[#F8F9FA] text-xs font-semibold text-slate-600">
+                        <tr>
+                          <th className="px-5 py-3">Shift Title</th>
+                          <th className="px-5 py-3">Employer Name</th>
+                          <th className="px-5 py-3">Location</th>
+                          <th className="px-5 py-3 text-right">Pay</th>
+                          <th className="px-5 py-3">Status</th>
+                          <th className="px-5 py-3">Date</th>
+                          <th className="px-5 py-3 text-right">Actions</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100">
+                        {shifts.map((s) => {
+                          const statusLabel = getShiftStatusLabel(s);
+                          const applicantCount = applications.filter((a) => a.shiftId === s.id).length;
+                          return (
+                            <tr key={s.id} className="hover:bg-slate-50">
+                              <td className="px-5 py-3 font-medium text-slate-900">{s.title}</td>
+                              <td className="px-5 py-3 text-slate-700">{s.employer}</td>
+                              <td className="px-5 py-3 text-slate-600">{s.location}</td>
+                              <td className="font-mono-tabular px-5 py-3 text-right font-medium text-slate-900">
+                                {formatUgx(s.dailyPayUgx)}
+                              </td>
+                              <td className="px-5 py-3 text-xs font-semibold">
+                                <span
+                                  className={
+                                    statusLabel === 'Open'
+                                      ? 'text-emerald-800'
+                                      : statusLabel === 'Filled'
+                                      ? 'text-amber-700'
+                                      : 'text-slate-600'
+                                  }
+                                >
+                                  {statusLabel}
+                                </span>
+                              </td>
+                              <td className="font-mono-tabular px-5 py-3 text-xs text-slate-600">
+                                {formatShortDate(s.createdAtMs, s.shiftDate)}
+                              </td>
+                              <td className="px-5 py-3 text-right">
+                                <div className="inline-flex items-center justify-end gap-2">
                                   <button
                                     type="button"
-                                    onClick={() => setConfirmDeleteShiftId(s.id)}
-                                    className="inline-flex items-center gap-1 rounded-md border border-red-200 px-2.5 py-1 text-xs font-semibold text-red-700 hover:bg-red-50 whitespace-nowrap cursor-pointer"
+                                    onClick={() => setViewingShiftForApplicants(s)}
+                                    className="rounded-md border border-slate-200 px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-100 whitespace-nowrap cursor-pointer"
                                   >
-                                    <Trash2 className="h-3 w-3" />
-                                    Delete Shift
+                                    View Applicants ({applicantCount})
                                   </button>
-                                )}
-                              </div>
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
+
+                                  {confirmDeleteShiftId === s.id ? (
+                                    <div className="inline-flex items-center gap-1.5">
+                                      <button
+                                        type="button"
+                                        onClick={async () => {
+                                          await onDeleteShift(s.id);
+                                          setConfirmDeleteShiftId(null);
+                                        }}
+                                        className="rounded-md bg-red-700 px-2.5 py-1 text-xs font-semibold text-white hover:bg-red-800 whitespace-nowrap cursor-pointer"
+                                      >
+                                        Confirm
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() => setConfirmDeleteShiftId(null)}
+                                        className="rounded-md border border-slate-200 px-2 py-1 text-xs text-slate-600 hover:bg-slate-100 cursor-pointer"
+                                      >
+                                        Cancel
+                                      </button>
+                                    </div>
+                                  ) : (
+                                    <button
+                                      type="button"
+                                      onClick={() => setConfirmDeleteShiftId(s.id)}
+                                      className="inline-flex items-center gap-1 rounded-md border border-red-200 px-2.5 py-1 text-xs font-semibold text-red-700 hover:bg-red-50 whitespace-nowrap cursor-pointer"
+                                    >
+                                      <Trash2 className="h-3 w-3" />
+                                      Delete Shift
+                                    </button>
+                                  )}
+                                </div>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                </>
               )}
             </div>
           )}
@@ -959,53 +1165,115 @@ export function AdminPortal({
                     No hires or commission payouts recorded yet.
                   </p>
                 ) : (
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-left text-sm">
-                      <thead className="border-b border-slate-200 bg-[#F8F9FA] text-xs font-semibold text-slate-600">
-                        <tr>
-                          <th className="px-5 py-3">Hire Date</th>
-                          <th className="px-5 py-3">Employer</th>
-                          <th className="px-5 py-3">Employee</th>
-                          <th className="px-5 py-3 text-right">Shift Pay</th>
-                          <th className="px-5 py-3 text-right">Commission % Used</th>
-                          <th className="px-5 py-3 text-right">Commission Earned</th>
-                          <th className="px-5 py-3 text-right">Employee Received</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-slate-100">
-                        {paymentRows.map((row) => (
-                          <tr
-                            key={row.id}
-                            className="hover:bg-slate-50"
-                            onClick={() => row.booking && onOpenReceipt(row.booking)}
-                          >
-                            <td className="font-mono-tabular px-5 py-3 text-xs text-slate-700">
-                              {formatShortDate(row.hireDateMs)}
-                              <span className="block text-[11px] font-sans text-slate-500">
+                  <>
+                    {/* Mobile & Tablet Card Grid */}
+                    <div className="grid grid-cols-1 gap-3 p-4 md:grid-cols-2 lg:hidden">
+                      {paymentRows.map((row) => (
+                        <div
+                          key={row.id}
+                          onClick={() => row.booking && onOpenReceipt(row.booking)}
+                          className={`rounded-lg border border-slate-200 bg-[#F8F9FA] p-4 space-y-2.5 ${
+                            row.booking ? 'cursor-pointer hover:border-emerald-700' : ''
+                          }`}
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0">
+                              <p className="text-sm font-semibold text-slate-900 break-words">
+                                {row.employerName}
+                              </p>
+                              <p className="text-xs text-slate-600 break-words">
+                                Employee: {row.employeeName}
+                              </p>
+                            </div>
+                            <div className="text-right shrink-0">
+                              <p className="font-mono-tabular text-xs text-slate-700">
+                                {formatShortDate(row.hireDateMs)}
+                              </p>
+                              <p className="text-[11px] font-medium text-slate-500">
                                 {row.settled ? 'Settled' : 'Pending payout'}
-                              </span>
-                            </td>
-                            <td className="px-5 py-3 font-medium text-slate-900">
-                              {row.employerName}
-                            </td>
-                            <td className="px-5 py-3 text-slate-700">{row.employeeName}</td>
-                            <td className="font-mono-tabular px-5 py-3 text-right text-slate-900">
-                              {formatUgx(row.shiftPayUgx)}
-                            </td>
-                            <td className="font-mono-tabular px-5 py-3 text-right font-semibold text-slate-700">
-                              {row.rateUsed}%
-                            </td>
-                            <td className="font-mono-tabular px-5 py-3 text-right font-semibold text-emerald-800">
-                              {formatUgx(row.commissionEarnedUgx)}
-                            </td>
-                            <td className="font-mono-tabular px-5 py-3 text-right font-semibold text-slate-900">
-                              {formatUgx(row.employeeReceivedUgx)}
-                            </td>
+                              </p>
+                            </div>
+                          </div>
+
+                          <div className="grid grid-cols-2 gap-2 border-t border-slate-200 pt-2.5 text-xs">
+                            <div>
+                              <span className="text-slate-500">Shift Pay</span>
+                              <p className="font-mono-tabular font-medium text-slate-900">
+                                {formatUgx(row.shiftPayUgx)}
+                              </p>
+                            </div>
+                            <div>
+                              <span className="text-slate-500">Commission % Used</span>
+                              <p className="font-mono-tabular font-semibold text-slate-700">
+                                {row.rateUsed}%
+                              </p>
+                            </div>
+                            <div>
+                              <span className="text-slate-500">Commission Earned</span>
+                              <p className="font-mono-tabular font-semibold text-emerald-800">
+                                {formatUgx(row.commissionEarnedUgx)}
+                              </p>
+                            </div>
+                            <div>
+                              <span className="text-slate-500">Employee Received</span>
+                              <p className="font-mono-tabular font-semibold text-slate-900">
+                                {formatUgx(row.employeeReceivedUgx)}
+                              </p>
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+
+                    {/* Desktop Table */}
+                    <div className="hidden lg:block">
+                      <table className="w-full text-left text-sm">
+                        <thead className="border-b border-slate-200 bg-[#F8F9FA] text-xs font-semibold text-slate-600">
+                          <tr>
+                            <th className="px-5 py-3">Hire Date</th>
+                            <th className="px-5 py-3">Employer</th>
+                            <th className="px-5 py-3">Employee</th>
+                            <th className="px-5 py-3 text-right">Shift Pay</th>
+                            <th className="px-5 py-3 text-right">Commission % Used</th>
+                            <th className="px-5 py-3 text-right">Commission Earned</th>
+                            <th className="px-5 py-3 text-right">Employee Received</th>
                           </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100">
+                          {paymentRows.map((row) => (
+                            <tr
+                              key={row.id}
+                              className="hover:bg-slate-50"
+                              onClick={() => row.booking && onOpenReceipt(row.booking)}
+                            >
+                              <td className="font-mono-tabular px-5 py-3 text-xs text-slate-700">
+                                {formatShortDate(row.hireDateMs)}
+                                <span className="block text-[11px] font-sans text-slate-500">
+                                  {row.settled ? 'Settled' : 'Pending payout'}
+                                </span>
+                              </td>
+                              <td className="px-5 py-3 font-medium text-slate-900">
+                                {row.employerName}
+                              </td>
+                              <td className="px-5 py-3 text-slate-700">{row.employeeName}</td>
+                              <td className="font-mono-tabular px-5 py-3 text-right text-slate-900">
+                                {formatUgx(row.shiftPayUgx)}
+                              </td>
+                              <td className="font-mono-tabular px-5 py-3 text-right font-semibold text-slate-700">
+                                {row.rateUsed}%
+                              </td>
+                              <td className="font-mono-tabular px-5 py-3 text-right font-semibold text-emerald-800">
+                                {formatUgx(row.commissionEarnedUgx)}
+                              </td>
+                              <td className="font-mono-tabular px-5 py-3 text-right font-semibold text-slate-900">
+                                {formatUgx(row.employeeReceivedUgx)}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </>
                 )}
               </div>
             </div>

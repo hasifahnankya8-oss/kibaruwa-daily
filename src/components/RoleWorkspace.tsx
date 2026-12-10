@@ -259,12 +259,12 @@ export function RoleWorkspace({
             </h2>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+          <div className="flex flex-wrap items-center gap-2.5">
             {isAdmin && (
               <button
                 type="button"
                 onClick={onOpenAdminPortal}
-                className="rounded-lg bg-[#0F1E17] px-3.5 py-2 text-xs font-semibold text-white hover:bg-slate-900 whitespace-nowrap cursor-pointer"
+                className="rounded-lg bg-[#0F1E17] px-3.5 py-2 text-xs font-semibold text-white hover:bg-slate-900 cursor-pointer"
               >
                 Open Admin Portal
               </button>
@@ -274,9 +274,9 @@ export function RoleWorkspace({
               <button
                 type="button"
                 onClick={onOpenPostModal}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-700 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-800 whitespace-nowrap cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-700 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-800 cursor-pointer"
               >
-                <Plus className="h-3.5 w-3.5" />
+                <Plus className="h-3.5 w-3.5 shrink-0" />
                 <span>Post a Shift</span>
               </button>
             )}
@@ -301,9 +301,9 @@ export function RoleWorkspace({
                   isPremium: userProfile.isPremium,
                 })
               }
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 whitespace-nowrap cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
             >
-              <Star className="h-3.5 w-3.5 text-amber-500" />
+              <Star className="h-3.5 w-3.5 shrink-0 text-amber-500" />
               <span>My Profile & Reviews</span>
             </button>
 
@@ -311,9 +311,9 @@ export function RoleWorkspace({
               <button
                 type="button"
                 onClick={onOpenPremiumModal}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-amber-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-amber-700 transition-colors whitespace-nowrap cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-amber-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-amber-700 transition-colors text-left cursor-pointer"
               >
-                <Zap className="h-3.5 w-3.5" />
+                <Zap className="h-3.5 w-3.5 shrink-0" />
                 <span>
                   {isEmployer ? 'Get Worker in 5 Mins (UGX 5,000)' : 'Upgrade to Priority (UGX 5,000)'}
                 </span>
@@ -323,7 +323,7 @@ export function RoleWorkspace({
             <button
               type="button"
               onClick={() => onOpenAuth(isEmployer ? 'employer' : 'employee')}
-              className="rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 whitespace-nowrap cursor-pointer"
+              className="rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
             >
               Edit Profile
             </button>
@@ -331,9 +331,9 @@ export function RoleWorkspace({
             <button
               type="button"
               onClick={onSignOut}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 whitespace-nowrap cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
             >
-              <LogOut className="h-3.5 w-3.5" />
+              <LogOut className="h-3.5 w-3.5 shrink-0" />
               <span>Sign Out</span>
             </button>
           </div>
@@ -547,10 +547,10 @@ export function RoleWorkspace({
                             </p>
                           </div>
 
-                          <div className="flex flex-col items-start gap-2 sm:flex-row sm:items-center shrink-0">
+                          <div className="flex flex-col items-start gap-2 sm:flex-row sm:items-center">
                             {booking.status === 'pending_otp' && (
                               <div className="flex flex-col gap-1.5">
-                                <div className="flex items-center gap-2">
+                                <div className="flex flex-wrap items-center gap-2">
                                   <input
                                     type="text"
                                     maxLength={6}
@@ -591,7 +591,7 @@ export function RoleWorkspace({
                                   await onPayBookingAndCommission(booking);
                                   setBusyId(null);
                                 }}
-                                className="rounded-lg bg-slate-900 px-4 py-2.5 text-xs font-semibold text-white hover:bg-slate-800 whitespace-nowrap cursor-pointer"
+                                className="rounded-lg bg-slate-900 px-4 py-2.5 text-xs font-semibold text-white hover:bg-slate-800 text-center cursor-pointer"
                               >
                                 Pay {formatUgx(booking.totalEmployerPayUgx)} (Includes {rate}% Fee)
                               </button>
