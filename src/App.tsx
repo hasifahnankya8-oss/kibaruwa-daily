@@ -24,6 +24,7 @@ import {
   writeBatch,
 } from 'firebase/firestore';
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { AdminAuthView } from './components/AdminAuthGate';
 import { AdminPortal } from './components/AdminPortal';
 import { AuthAndOnboardingModal } from './components/AuthAndOnboardingModal';
 import { EscrowPaymentModal } from './components/EscrowPaymentModal';
@@ -90,10 +91,30 @@ function toMillis(ts: unknown): number | undefined {
   return undefined;
 }
 
+function parseAdminHash(hash: string): { view: AdminAuthView; resetToken: string | null } {
+  if (!hash.startsWith('#/admin')) {
+    return { view: 'login', resetToken: null };
+  }
+  const [pathPart, queryPart = ''] = hash.split('?');
+  if (pathPart === '#/admin/forgot-password') {
+    return { view: 'forgot', resetToken: null };
+  }
+  if (pathPart === '#/admin/reset-password') {
+    const params = new URLSearchParams(queryPart);
+    return { view: 'reset', resetToken: params.get('token') };
+  }
+  return { view: 'login', resetToken: null };
+}
+
 export default function App() {
   const [isAdminRoute, setIsAdminRoute] = useState<boolean>(() =>
     window.location.hash.startsWith('#/admin')
   );
+  const [adminAuthRoute, setAdminAuthRoute] = useState<{
+    view: AdminAuthView;
+    resetToken: string | null;
+  }>(() => parseAdminHash(window.location.hash));
+  const [adminSessionToken, setAdminSessionToken] = useState<string | null>(null);
   const [isMemberPortalRoute, setIsMemberPortalRoute] = useState<boolean>(() =>
     window.location.hash.startsWith('#/portal')
   );
@@ -221,10 +242,27 @@ export default function App() {
       return;
     }
     window.location.hash = '#/admin';
+    setAdminAuthRoute({ view: 'login', resetToken: null });
     setIsAdminRoute(true);
     setIsMemberPortalRoute(false);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, [firebaseUser, isAdmin, userProfile]);
+
+  const navigateAdminAuthView = useCallback((view: AdminAuthView, token?: string) => {
+    if (view === 'forgot') {
+      window.location.hash = '#/admin/forgot-password';
+    } else if (view === 'reset') {
+      window.location.hash = token
+        ? `#/admin/reset-password?token=${encodeURIComponent(token)}`
+        : '#/admin/reset-password';
+    } else {
+      window.location.hash = '#/admin';
+    }
+    setIsAdminRoute(true);
+    setIsMemberPortalRoute(false);
+    setAdminAuthRoute(parseAdminHash(window.location.hash));
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, []);
 
   const exitAdminPortal = useCallback(() => {
     window.location.hash = '#top';
@@ -287,6 +325,7 @@ export default function App() {
           setFeedbackBanner("You don't have access to this page.");
           return;
         }
+        setAdminAuthRoute(parseAdminHash(hash));
         setIsAdminRoute(true);
         setIsMemberPortalRoute(false);
         return;
@@ -344,6 +383,7 @@ export default function App() {
       setFirebaseUser(user);
       setAuthReady(true);
       if (!user) {
+        setAdminSessionToken(null);
         setUserProfile(null);
         setProfileLoaded(true);
         setMyWorkerMeta({});
@@ -487,12 +527,6 @@ export default function App() {
             }
           } else {
             setUserProfile(null);
-            if (window.location.hash.startsWith('#/admin')) {
-              if (firebaseUser.emailVerified && firebaseUser.email === ADMIN_BOOTSTRAP_EMAIL) {
-                setAuthRoleTab('admin');
-                setIsAuthModalOpen(true);
-              }
-            }
           }
         },
         (error) => {
@@ -616,163 +650,206 @@ export default function App() {
       )
     );
 
-    // Owner Admin global monitoring listeners
-    if (firebaseUser.emailVerified && firebaseUser.email === ADMIN_BOOTSTRAP_EMAIL) {
-      unsubs.push(
-        onSnapshot(
-          collection(db, 'job_payments'),
-          (snap) => {
-            const list: JobPayment[] = snap.docs.map((d) => {
-              const raw = d.data();
-              return {
-                id: d.id,
-                ...(raw as Omit<JobPayment, 'id'>),
-                created_at_ms: toMillis(raw.created_at),
-                approved_at_ms: toMillis(raw.approved_at),
-                worker_done_at_ms: toMillis(raw.worker_done_at),
-                employer_confirmed_at_ms: toMillis(raw.employer_confirmed_at),
-                paid_to_worker_at_ms: toMillis(raw.paid_to_worker_at),
-              };
-            });
-            list.sort((a, b) => (b.created_at_ms ?? 0) - (a.created_at_ms ?? 0));
-            setAdminAllJobPayments(list);
-          },
-          (error) => handleFirestoreError(error, OperationType.LIST, 'job_payments')
-        )
-      );
-      unsubs.push(
-        onSnapshot(
-          collection(db, 'adminNotifications'),
-          (snap) => {
-            const list = snap.docs.map((d) => ({
-              id: d.id,
-              ...(d.data() as Omit<AdminNotification, 'id'>),
-            }));
-            setAdminNotifications(list.reverse());
-          },
-          (error) => handleFirestoreError(error, OperationType.LIST, 'adminNotifications')
-        )
-      );
-
-      unsubs.push(
-        onSnapshot(
-          collection(db, 'bookings'),
-          (snap) => {
-            const list: BookingRecord[] = snap.docs.map((d) => {
-              const raw = d.data();
-              return {
-                id: d.id,
-                ...(raw as Omit<BookingRecord, 'id'>),
-                createdAtMs: toMillis(raw.createdAt),
-                hiredAtMs: toMillis(raw.hiredAt),
-                paidAtMs: toMillis(raw.paidAt),
-              };
-            });
-            list.sort((a, b) => (b.createdAtMs ?? 0) - (a.createdAtMs ?? 0));
-            setAdminAllBookings(list);
-          },
-          (error) => handleFirestoreError(error, OperationType.LIST, 'bookings')
-        )
-      );
-
-      unsubs.push(
-        onSnapshot(
-          collection(db, 'shiftApplications'),
-          (snap) => {
-            const list: ShiftApplicationRecord[] = snap.docs.map((d) => {
-              const raw = d.data();
-              return {
-                id: d.id,
-                ...(raw as Omit<ShiftApplicationRecord, 'id'>),
-                createdAtMs: toMillis(raw.createdAt),
-              };
-            });
-            list.sort((a, b) => (b.createdAtMs ?? 0) - (a.createdAtMs ?? 0));
-            setAdminAllApplications(list);
-          },
-          (error) => handleFirestoreError(error, OperationType.LIST, 'shiftApplications')
-        )
-      );
-
-      unsubs.push(
-        onSnapshot(
-          collection(db, 'commissions'),
-          (snap) => {
-            const list: CommissionRecord[] = snap.docs.map((d) => {
-              const raw = d.data();
-              return {
-                id: d.id,
-                ...(raw as Omit<CommissionRecord, 'id'>),
-                createdAtMs: toMillis(raw.createdAt),
-              };
-            });
-            list.sort((a, b) => (b.createdAtMs ?? 0) - (a.createdAtMs ?? 0));
-            setAdminCommissions(list);
-          },
-          (error) => handleFirestoreError(error, OperationType.LIST, 'commissions')
-        )
-      );
-
-      unsubs.push(
-        onSnapshot(
-          collection(db, 'premiumTransactions'),
-          (snap) => {
-            setAdminPremiumTxs(
-              snap.docs
-                .map((d) => ({
-                  id: d.id,
-                  ...(d.data() as Omit<PremiumTransaction, 'id'>),
-                }))
-                .reverse()
-            );
-          },
-          (error) => handleFirestoreError(error, OperationType.LIST, 'premiumTransactions')
-        )
-      );
-
-      unsubs.push(
-        onSnapshot(
-          collection(db, 'transactions'),
-          (snap) => {
-            const list: MobileMoneyTransaction[] = snap.docs.map((d) => {
-              const raw = d.data();
-              return {
-                id: d.id,
-                ...(raw as Omit<MobileMoneyTransaction, 'id'>),
-                created_at_ms: toMillis(raw.created_at),
-                reviewed_at_ms: toMillis(raw.reviewed_at),
-              };
-            });
-            list.sort((a, b) => (b.created_at_ms ?? 0) - (a.created_at_ms ?? 0));
-            setAdminAllTransactions(list);
-          },
-          (error) => handleFirestoreError(error, OperationType.LIST, 'transactions')
-        )
-      );
-
-      unsubs.push(
-        onSnapshot(
-          collection(db, 'users'),
-          (snap) => {
-            const list: UserProfile[] = snap.docs.map((d) => {
-              const raw = d.data();
-              return {
-                ...(raw as UserProfile),
-                createdAtMs: toMillis(raw.createdAt),
-              };
-            });
-            list.sort((a, b) => (b.createdAtMs ?? 0) - (a.createdAtMs ?? 0));
-            setAdminUsers(list);
-          },
-          (error) => handleFirestoreError(error, OperationType.LIST, 'users')
-        )
-      );
-    }
-
     return () => {
       unsubs.forEach((fn) => fn());
     };
   }, [authReady, firebaseUser]);
+
+  // Prompt Admin bio modal only after both password session + Google owner check are verified on #/admin
+  useEffect(() => {
+    if (
+      authReady &&
+      isAdmin &&
+      adminSessionToken &&
+      isAdminRoute &&
+      adminAuthRoute.view === 'login' &&
+      profileLoaded &&
+      !userProfile
+    ) {
+      setAuthRoleTab('admin');
+      setIsAuthModalOpen(true);
+    }
+  }, [
+    authReady,
+    isAdmin,
+    adminSessionToken,
+    isAdminRoute,
+    adminAuthRoute.view,
+    profileLoaded,
+    userProfile,
+  ]);
+
+  // Owner Admin global monitoring listeners (only attached when both Admin password session & Owner Google auth are verified)
+  useEffect(() => {
+    if (!authReady || !isAdmin || !adminSessionToken) {
+      setAdminAllApplications([]);
+      setAdminAllBookings([]);
+      setAdminAllJobPayments([]);
+      setAdminNotifications([]);
+      setAdminCommissions([]);
+      setAdminPremiumTxs([]);
+      setAdminAllTransactions([]);
+      setAdminUsers([]);
+      return;
+    }
+
+    const unsubs: (() => void)[] = [];
+
+    unsubs.push(
+      onSnapshot(
+        collection(db, 'job_payments'),
+        (snap) => {
+          const list: JobPayment[] = snap.docs.map((d) => {
+            const raw = d.data();
+            return {
+              id: d.id,
+              ...(raw as Omit<JobPayment, 'id'>),
+              created_at_ms: toMillis(raw.created_at),
+              approved_at_ms: toMillis(raw.approved_at),
+              worker_done_at_ms: toMillis(raw.worker_done_at),
+              employer_confirmed_at_ms: toMillis(raw.employer_confirmed_at),
+              paid_to_worker_at_ms: toMillis(raw.paid_to_worker_at),
+            };
+          });
+          list.sort((a, b) => (b.created_at_ms ?? 0) - (a.created_at_ms ?? 0));
+          setAdminAllJobPayments(list);
+        },
+        (error) => handleFirestoreError(error, OperationType.LIST, 'job_payments')
+      )
+    );
+
+    unsubs.push(
+      onSnapshot(
+        collection(db, 'adminNotifications'),
+        (snap) => {
+          const list = snap.docs.map((d) => ({
+            id: d.id,
+            ...(d.data() as Omit<AdminNotification, 'id'>),
+          }));
+          setAdminNotifications(list.reverse());
+        },
+        (error) => handleFirestoreError(error, OperationType.LIST, 'adminNotifications')
+      )
+    );
+
+    unsubs.push(
+      onSnapshot(
+        collection(db, 'bookings'),
+        (snap) => {
+          const list: BookingRecord[] = snap.docs.map((d) => {
+            const raw = d.data();
+            return {
+              id: d.id,
+              ...(raw as Omit<BookingRecord, 'id'>),
+              createdAtMs: toMillis(raw.createdAt),
+              hiredAtMs: toMillis(raw.hiredAt),
+              paidAtMs: toMillis(raw.paidAt),
+            };
+          });
+          list.sort((a, b) => (b.createdAtMs ?? 0) - (a.createdAtMs ?? 0));
+          setAdminAllBookings(list);
+        },
+        (error) => handleFirestoreError(error, OperationType.LIST, 'bookings')
+      )
+    );
+
+    unsubs.push(
+      onSnapshot(
+        collection(db, 'shiftApplications'),
+        (snap) => {
+          const list: ShiftApplicationRecord[] = snap.docs.map((d) => {
+            const raw = d.data();
+            return {
+              id: d.id,
+              ...(raw as Omit<ShiftApplicationRecord, 'id'>),
+              createdAtMs: toMillis(raw.createdAt),
+            };
+          });
+          list.sort((a, b) => (b.createdAtMs ?? 0) - (a.createdAtMs ?? 0));
+          setAdminAllApplications(list);
+        },
+        (error) => handleFirestoreError(error, OperationType.LIST, 'shiftApplications')
+      )
+    );
+
+    unsubs.push(
+      onSnapshot(
+        collection(db, 'commissions'),
+        (snap) => {
+          const list: CommissionRecord[] = snap.docs.map((d) => {
+            const raw = d.data();
+            return {
+              id: d.id,
+              ...(raw as Omit<CommissionRecord, 'id'>),
+              createdAtMs: toMillis(raw.createdAt),
+            };
+          });
+          list.sort((a, b) => (b.createdAtMs ?? 0) - (a.createdAtMs ?? 0));
+          setAdminCommissions(list);
+        },
+        (error) => handleFirestoreError(error, OperationType.LIST, 'commissions')
+      )
+    );
+
+    unsubs.push(
+      onSnapshot(
+        collection(db, 'premiumTransactions'),
+        (snap) => {
+          setAdminPremiumTxs(
+            snap.docs
+              .map((d) => ({
+                id: d.id,
+                ...(d.data() as Omit<PremiumTransaction, 'id'>),
+              }))
+              .reverse()
+          );
+        },
+        (error) => handleFirestoreError(error, OperationType.LIST, 'premiumTransactions')
+      )
+    );
+
+    unsubs.push(
+      onSnapshot(
+        collection(db, 'transactions'),
+        (snap) => {
+          const list: MobileMoneyTransaction[] = snap.docs.map((d) => {
+            const raw = d.data();
+            return {
+              id: d.id,
+              ...(raw as Omit<MobileMoneyTransaction, 'id'>),
+              created_at_ms: toMillis(raw.created_at),
+              reviewed_at_ms: toMillis(raw.reviewed_at),
+            };
+          });
+          list.sort((a, b) => (b.created_at_ms ?? 0) - (a.created_at_ms ?? 0));
+          setAdminAllTransactions(list);
+        },
+        (error) => handleFirestoreError(error, OperationType.LIST, 'transactions')
+      )
+    );
+
+    unsubs.push(
+      onSnapshot(
+        collection(db, 'users'),
+        (snap) => {
+          const list: UserProfile[] = snap.docs.map((d) => {
+            const raw = d.data();
+            return {
+              ...(raw as UserProfile),
+              createdAtMs: toMillis(raw.createdAt),
+            };
+          });
+          list.sort((a, b) => (b.createdAtMs ?? 0) - (a.createdAtMs ?? 0));
+          setAdminUsers(list);
+        },
+        (error) => handleFirestoreError(error, OperationType.LIST, 'users')
+      )
+    );
+
+    return () => {
+      unsubs.forEach((fn) => fn());
+    };
+  }, [authReady, isAdmin, adminSessionToken]);
 
   const combinedShifts = useMemo(() => {
     return liveShifts.filter((s) => s.status !== 'closed');
@@ -1157,6 +1234,7 @@ export default function App() {
   };
 
   const handleSignOut = async () => {
+    setAdminSessionToken(null);
     await signOut(auth);
     setPendingWelcomeRole(null);
     setFeedbackBanner('Signed out cleanly.');
@@ -2081,6 +2159,9 @@ export default function App() {
           firebaseUser={firebaseUser}
           userProfile={userProfile}
           isAdmin={isAdmin}
+          adminSessionToken={adminSessionToken}
+          initialAuthView={adminAuthRoute.view}
+          resetToken={adminAuthRoute.resetToken}
           commissionPercent={commissionPercent}
           theme={theme}
           onToggleTheme={handleToggleTheme}
@@ -2099,6 +2180,9 @@ export default function App() {
           onGoogleSignIn={handleGoogleSignIn}
           onSignOut={handleSignOut}
           onExitAdminPortal={exitAdminPortal}
+          onAdminLoginSuccess={setAdminSessionToken}
+          onClearAdminSession={() => setAdminSessionToken(null)}
+          onNavigateAdminView={navigateAdminAuthView}
           onEditAdminBio={() => openAuthFor('admin')}
           onMarkNotificationRead={handleMarkNotificationRead}
           onMarkAllRead={handleMarkAllAdminRead}

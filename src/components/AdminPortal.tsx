@@ -31,6 +31,7 @@ import {
   ShiftApplicationRecord,
   UserProfile,
 } from '../types/kibaruwa';
+import { AdminAuthGate, AdminAuthView } from './AdminAuthGate';
 import { ThemeToggle } from './ThemeToggle';
 
 type AdminNavSection = 'dashboard' | 'users' | 'shifts' | 'payments' | 'settings';
@@ -46,6 +47,9 @@ interface AdminPortalProps {
   firebaseUser: User | null;
   userProfile: UserProfile | null;
   isAdmin: boolean;
+  adminSessionToken: string | null;
+  initialAuthView?: AdminAuthView;
+  resetToken?: string | null;
   commissionPercent: number;
   theme: 'light' | 'dark';
   onToggleTheme: () => void;
@@ -64,6 +68,9 @@ interface AdminPortalProps {
   onGoogleSignIn: () => Promise<void>;
   onSignOut: () => Promise<void>;
   onExitAdminPortal: () => void;
+  onAdminLoginSuccess: (token: string) => void;
+  onClearAdminSession: () => void;
+  onNavigateAdminView: (view: AdminAuthView, token?: string) => void;
   onEditAdminBio: () => void;
   onMarkNotificationRead: (notifId: string) => Promise<void>;
   onMarkAllRead: () => Promise<void>;
@@ -116,6 +123,9 @@ export function AdminPortal({
   firebaseUser,
   userProfile,
   isAdmin,
+  adminSessionToken,
+  initialAuthView = 'login',
+  resetToken = null,
   commissionPercent,
   theme,
   onToggleTheme,
@@ -131,6 +141,9 @@ export function AdminPortal({
   onGoogleSignIn,
   onSignOut,
   onExitAdminPortal,
+  onAdminLoginSuccess,
+  onClearAdminSession,
+  onNavigateAdminView,
   onDeleteShift,
   onChangeUserRole,
   onToggleSuspendUser,
@@ -360,64 +373,32 @@ export function AdminPortal({
     return rows;
   }, [bookings, commissions]);
 
-  // Owner-only authentication screen when signed out or non-admin
-  if (!firebaseUser || !isAdmin) {
+  // Owner-only authentication screen (Admin Email + Password + Forgot Password? + 30-min Reset Link)
+  if (
+    initialAuthView === 'forgot' ||
+    initialAuthView === 'reset' ||
+    !firebaseUser ||
+    !isAdmin ||
+    !adminSessionToken
+  ) {
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center bg-[#0F1E17] p-6 text-white">
-        <div className="w-full max-w-md rounded-xl border border-emerald-900 bg-[#14271E] p-8">
-          <div className="flex items-center justify-between gap-3">
-            <p className="text-xs font-semibold tracking-wide text-emerald-300">
-              KIBARUWA DAILY · ADMIN PORTAL
-            </p>
-            <ThemeToggle theme={theme} onToggle={onToggleTheme} variant="dark-surface" />
-          </div>
-          <h1 className="font-display mt-2 text-2xl font-bold text-white">
-            {firebaseUser ? 'Access Restricted' : 'Owner Admin Sign In'}
-          </h1>
-          <p className="mt-2 text-sm leading-relaxed text-slate-300">
-            Admin access is restricted to the owner only. Sign in with the owner email (
-            {ADMIN_BOOTSTRAP_EMAIL}) to continue.
-          </p>
-
-          {authError && (
-            <p className="mt-4 rounded-lg border border-red-400/40 bg-red-950/60 px-3 py-2 text-xs text-red-200">
-              {authError}
-            </p>
-          )}
-
-          <div className="mt-6 space-y-3">
-            {!firebaseUser ? (
-              <button
-                type="button"
-                disabled={authSubmitting}
-                onClick={onGoogleSignIn}
-                className="flex w-full items-center justify-center gap-2 rounded-lg bg-emerald-600 px-5 py-3 text-sm font-semibold text-white hover:bg-emerald-500 disabled:opacity-60 cursor-pointer"
-              >
-                <ShieldCheck className="h-4 w-4" />
-                <span>{authSubmitting ? 'Signing In...' : 'Sign In with Owner Google Account'}</span>
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={onSignOut}
-                className="flex w-full items-center justify-center gap-2 rounded-lg bg-emerald-600 px-5 py-3 text-sm font-semibold text-white hover:bg-emerald-500 cursor-pointer"
-              >
-                <LogOut className="h-4 w-4" />
-                <span>Sign Out</span>
-              </button>
-            )}
-
-            <button
-              type="button"
-              onClick={onExitAdminPortal}
-              className="flex w-full items-center justify-center gap-2 rounded-lg border border-emerald-800 px-5 py-2.5 text-sm font-semibold text-slate-200 hover:bg-emerald-900/50 cursor-pointer"
-            >
-              <ArrowLeft className="h-4 w-4" />
-              <span>Back to Public Website</span>
-            </button>
-          </div>
-        </div>
-      </div>
+      <AdminAuthGate
+        firebaseUser={firebaseUser}
+        isAdmin={isAdmin}
+        adminSessionToken={adminSessionToken}
+        initialView={initialAuthView}
+        resetToken={resetToken}
+        theme={theme}
+        onToggleTheme={onToggleTheme}
+        authError={authError}
+        authSubmitting={authSubmitting}
+        onGoogleSignIn={onGoogleSignIn}
+        onSignOut={onSignOut}
+        onExitAdminPortal={onExitAdminPortal}
+        onAdminLoginSuccess={onAdminLoginSuccess}
+        onClearAdminSession={onClearAdminSession}
+        onNavigateAdminView={onNavigateAdminView}
+      />
     );
   }
 
